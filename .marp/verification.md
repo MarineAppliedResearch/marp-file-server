@@ -43,3 +43,19 @@ None. R9 and R10 are run by hand: one needs the disk, the other is a number, not
 ---
 
 ## Results
+
+2026-12-29, Windows. Linux has not been run yet.
+
+- `npm test`: 22 passed, 0 failed.
+- `npm run test:engine`: 12 passed, 0 failed, 29 seconds.
+- `npm run test:large`: passed. 5.2 GB stored at 534 MB a second and fetched at 473, same sha256.
+- `npm run speed`, 32 requests at once:
+
+| | Through this server | Straight to the engine |
+| --- | --- | --- |
+| Small pictures stored a second | 4,847 | 12,003 |
+| Small pictures fetched a second | 5,706 to 5,936 | 16,090 to 17,313 |
+
+  A page of 60 pictures, six at a time: about 1 ms each.
+- By hand against a real MARP: signed in 200, nobody 401, a made-up token 401, a person storing
+  403, and 401 about 30 seconds after signing out.
