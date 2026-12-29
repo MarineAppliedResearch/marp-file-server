@@ -1,39 +1,26 @@
 ---
 task: MarineAppliedResearch/MARP#40
-repos: [marp-file-server, marp-api]
+repos: [marp-file-server]
 status: implementing
 needs: []
 ---
 
 ## Goal
 
-MARP keeps its map tiles on the file server, within the size limit set on MARP's admin page.
+Files that cannot be made again are never removed to save space, even by a mistaken setting.
 
 ## Requirements
 
-- **R1** — A kind of file may have a size limit, set by MARP. Past it the oldest files are
-  removed until 90% of it is used. A lowered limit applies at once.
-- **R2** — A kind with no limit never loses a file by itself.
-- **R3** — The disk space of removed files is given back.
-- **R4** — Limits, counts and order survive a restart.
-- **R5** — With a file server set up, MARP stores tiles there and none on its own disk. Without
-  one, MARP keeps them itself, as before.
-- **R6** — Maps keep working while the file server is down.
-- **R7** — MARP's admin page has a File storage section: the file server's state and free space,
-  and the tile limit.
-- **R9** — With a public address set for the file server, MARP points browsers at it instead of
-  passing tiles on. The map addresses do not change.
-- **R8** — Tiles already kept can be copied over, and each copy is checked.
+- **R1** — A kind of file is either kept for good, or may have a size limit. Never both.
+- **R2** — A new kind is kept for good unless it is given a limit, or said not to be.
+- **R3** — A kind that is kept for good and holds files stays that way. Asking for a limit is
+  refused, with the reason.
+- **R4** — Kinds set up before this rule go by whether they had a limit. MARP needs no change.
 
 ## Open assumptions
 
-- [x] **A1 · behavioural · blocking** — answered 2026-12-29: tiles go round-robin, the oldest
-  stored first, to the limit MARP already has a setting for.
-- [x] **A2 · product/UI · blocking** — answered 2026-12-29: file server settings go in a file
-  storage section on MARP's admin page.
-- [x] **A3 · architectural · blocking** — answered 2026-12-29: browsers go on asking MARP, and MARP
-  passes the file on. Sending straight from the file server must also be available, for when it
-  has its own port and certificate.
+- [x] **A1 · scientific or data-meaning · blocking** — answered 2026-12-29: only files that can be
+  rebuilt are removed for space (map tiles, thumbnails, full frames). Raw ROV files are kept.
 
 ## Status
 

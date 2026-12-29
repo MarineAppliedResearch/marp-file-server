@@ -395,7 +395,7 @@ The human is the programmer; the agent is the assistant.
 ```
 src/server.js            the HTTP API. The only thing the network can reach
 src/auth.js              who is asking: MARP itself, or somebody signed in to MARP
-src/kinds.js             the kinds of file MARP has defined, and whether workers may write it
+src/kinds.js             the kinds of file MARP has defined: who may write each, and whether it is kept for good
 src/usage.js             what each kind uses, and removing the oldest past its limit
 src/config.js            reads .env
 src/engine/release.js    which engine version, its fingerprints, and fetching it

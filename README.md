@@ -78,7 +78,8 @@ The server works, with size limits set from MARP. Map tiles are the first of MAR
 - **Runs on Windows and on Linux,** as the same program.
 - **Uses MARP's sign-in.** There are no separate accounts and no expiring links. Signing out of MARP reaches this server within 30 seconds.
 - **Checks every upload.** A file that arrives cut short is refused, and so is one that does not match the sha256 sent with it.
-- **Keeps to the limits MARP sets.** Each kind of file is either kept for ever or has a size limit. Past the limit the oldest files are removed until 90% of it is used, and the disk space is given back within a few minutes.
+- **Keeps originals for good.** Files that cannot be made again, such as raw ROV files and models, are never removed to save space, and a size limit on them is refused.
+- **Keeps to the limits MARP sets.** Files that can be made again, such as map tiles, may have a size limit. Past it the oldest files are removed until 90% of it is used, and the disk space is given back within a few minutes.
 - **Looks after itself.** If the storage engine stops, it is started again.
 
 ## Getting started
@@ -111,7 +112,7 @@ Every address starts with `/v1`.
 | --- | --- | --- |
 | `GET /healthz` | Says whether the server is up | Anyone |
 | `GET /v1/status` | Version, storage engine state, free disk space | MARP |
-| `PUT /v1/kinds/{kind}` | Adds or changes a kind of file: `workersMayWrite`, and `maxBytes` or null to keep everything. A lowered limit applies at once | MARP |
+| `PUT /v1/kinds/{kind}` | Adds or changes a kind of file: `workersMayWrite`, `keep`, and `maxBytes` or null for no limit. A kind added without a limit is kept for good unless `keep` is false. A lowered limit applies at once. 409 for a limit on a kind that is kept, or for un-keeping one that holds files | MARP |
 | `GET /v1/kinds` | Lists the kinds, with their limits and what each one uses | MARP |
 | `PUT /v1/files/{kind}/{path}` | Stores a file | MARP, and GPU workers if the kind allows it |
 | `GET /v1/files/{kind}/{path}` | Fetches a file, or part of one | Anybody signed in to MARP |

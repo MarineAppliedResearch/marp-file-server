@@ -128,11 +128,14 @@ export function createFileServer({ store, kinds, usage, engine, whoIs, dataDir, 
       if (kind === undefined && method === 'GET') return reply(res, 200, { kinds: kinds.list().map(({ name }) => describe(name)) });
       if (kind !== undefined && method === 'PUT') {
         if (!isKindName(kind)) throw refuse(400, 'BAD_KIND', 'A kind is 2 to 40 lower-case letters, digits and hyphens.');
-        const { workersMayWrite, maxBytes = null } = await readJson(req);
+        const { workersMayWrite, keep, maxBytes = null } = await readJson(req);
         if (typeof workersMayWrite !== 'boolean') throw refuse(400, 'BAD_KIND', 'Say whether workersMayWrite is true or false.');
         if (maxBytes !== null && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) throw refuse(400, 'BAD_KIND', 'maxBytes is a whole number of bytes, or null for no limit.');
+        if (keep !== undefined && typeof keep !== 'boolean') throw refuse(400, 'BAD_KIND', 'keep is true for files that cannot be made again, or false.');
+        const settled = kinds.settle(kind, { workersMayWrite, keep, maxBytes }, usage.of(kind).files);
+        if (settled.refused) throw refuse(409, 'KEPT_FOR_GOOD', settled.refused);
         await store.ensureKind(kind);
-        kinds.set(kind, { workersMayWrite, maxBytes });
+        kinds.set(kind, settled);
         const removed = await usage.rotate(kind);
         return reply(res, 200, { ...describe(kind), removed });
       }
