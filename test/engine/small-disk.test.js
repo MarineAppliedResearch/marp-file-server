@@ -5,7 +5,7 @@ import { runServer } from '../support/run.js';
 // The engine sets space aside for each kind of file. It once took so much for the first that
 // a small disk had none left for the second.
 test('a small disk has room for many kinds of file', async () => {
-  const s = await runServer({ maxVolumes: 10 });
+  const s = await runServer({ engineTuning: { maxVolumes: 10 } });
   try {
     for (let n = 1; n <= 8; n += 1) {
       await s.call('marp', 'PUT', `/v1/kinds/kind-${n}`, { body: '{"workersMayWrite":false}' });
