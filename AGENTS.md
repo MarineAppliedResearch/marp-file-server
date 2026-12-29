@@ -418,6 +418,6 @@ src/engine/store.js      talks to the engine over S3
 | Command | What it runs |
 | --- | --- |
 | `npm test` | Everything that needs no engine. Seconds |
-| `npm run test:engine` | Starts a real engine on spare ports with a throwaway folder. About a minute |
+| `npm run test:engine` | Starts a real engine on spare ports with a throwaway folder. Half a minute |
 | `npm run test:large` | A file over 5 GB. Needs about 15 GB of disk, so not in CI |
 | `npm run speed` | Measures the cost of going through this server. Not a test |

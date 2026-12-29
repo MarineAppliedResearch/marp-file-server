@@ -1,0 +1,19 @@
+{
+  "name": "marp-file-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stores MARP's files on their own server, controlled by MARP.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.js",
+    "engine:install": "node scripts/install-engine.js",
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:engine": "node --test \"test/engine/*.test.js\"",
+    "test:large": "node --test \"test/large/*.test.js\"",
+    "speed": "node scripts/speed.js"
+  },
+  "repository": { "type": "git", "url": "git+https://github.com/MarineAppliedResearch/marp-file-server.git" },
+  "author": "Marine Applied Research and Exploration",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" }
+}

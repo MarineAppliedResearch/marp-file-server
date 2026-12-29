@@ -1,0 +1,25 @@
+# Both tiers, on both systems this has to run on. The engine tier is here because it is
+# short and because "runs on Windows and Linux" is the promise most worth checking.
+
+name: tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - run: npm test
+      - run: npm run engine:install
+      - run: npm run test:engine
