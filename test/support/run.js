@@ -32,18 +32,34 @@ export async function removeFolder(dir) {
   }
 }
 
-/** Every server in a run gets its own ports, so tests can run side by side. */
-let nextPorts = 24330 + (process.pid % 200) * 40;
-export const sparePorts = () => { nextPorts += 10; return nextPorts - 10; };
+/**
+ * Ten ports nothing else is using. The tenth is held open for as long as the tests run, so
+ * that two runs side by side never choose the same ten.
+ */
+export async function sparePorts() {
+  const free = (port) => new Promise((done) => {
+    const server = http.createServer().once('error', () => done(null)).listen(port, '127.0.0.1', () => done(server));
+  });
+  for (;;) {
+    const first = 12_000 + Math.floor(Math.random() * 1_800) * 10; // below what Windows and Linux hand out themselves
+    const held = await free(first + 9);
+    if (!held) continue;
+    held.unref();
+    const others = await Promise.all(Array.from({ length: 9 }, (_, i) => free(first + i)));
+    await Promise.all(others.map((server) => server && new Promise((done) => server.close(done))));
+    if (others.every(Boolean)) return first;
+    held.close();
+  }
+}
 
-export const testConfig = (dataDir, marpUrl, enginePort = sparePorts()) => ({
-  host: '127.0.0.1', port: 0, tls: null, dataDir, key: KEY, marpUrl, allowUntrustedCert: false, minFreeBytes: 1024 ** 3, enginePort,
+export const testConfig = async (dataDir, marpUrl) => ({
+  host: '127.0.0.1', port: 0, tls: null, dataDir, key: KEY, marpUrl, allowUntrustedCert: false, minFreeBytes: 1024 ** 3, enginePort: await sparePorts(),
 });
 
-export async function runServer({ say = () => {} } = {}) {
+export async function runServer({ say = () => {}, ...settings } = {}) {
   const marp = await fakeMarp();
   const dataDir = newFolder();
-  const running = await start(testConfig(dataDir, marp.url), { say });
+  const running = await start({ ...await testConfig(dataDir, marp.url), ...settings }, { say });
   const base = `http://127.0.0.1:${running.port}`;
   const as = { marp: { 'x-marp-files-key': KEY }, person: { cookie: 'session=person' }, worker: { authorization: 'Bearer worker' }, stranger: { cookie: 'session=nobody' }, none: {} };
   const call = (who, method, path, { body, headers, ...rest } = {}) => fetch(base + path, { method, body, headers: { ...as[who], ...headers }, ...rest });

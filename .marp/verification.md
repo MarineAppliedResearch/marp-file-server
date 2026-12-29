@@ -14,6 +14,7 @@
 | R8 | `recovery.test.js` | engine | Crash, killed server, leftover engine, shared folder |
 | R9 | `large.test.js` | by hand | 5.2 GB in and out, same sha256 |
 | R10 | `npm run speed` | measurement | Cost against the engine alone |
+| R1 | `small-disk.test.js` | engine | Eight kinds of file fit where the engine's defaults had room for one |
 
 ## Requirements with no test
 
@@ -59,3 +60,8 @@ None. R9 and R10 are run by hand: one needs the disk, the other is a number, not
   A page of 60 pictures, six at a time: about 1 ms each.
 - By hand against a real MARP: signed in 200, nobody 401, a made-up token 401, a person storing
   403, and 401 about 30 seconds after signing out.
+
+First run on GitHub, 2026-12-29: Linux passed. Windows failed 9 of 12 engine tests, because its
+small disk had no room for a second kind of file. Fixed by claiming less space for each kind;
+`small-disk.test.js` failed before the fix and passes after it. After it, on Windows here:
+22 and 13 passed, and the file over 5 GB passed again.

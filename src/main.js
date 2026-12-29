@@ -18,7 +18,7 @@ export async function start(config, { say = console.log } = {}) {
 
   let store;
   const engine = new Engine({
-    program, say, dataDir: config.dataDir, firstPort: config.enginePort, minFreeBytes: config.minFreeBytes,
+    program, say, dataDir: config.dataDir, firstPort: config.enginePort, minFreeBytes: config.minFreeBytes, maxVolumes: config.maxVolumes,
     ready: (signal) => store.waitUntilReady({ signal }),
   });
   store = new Store({ port: engine.ports.s3, ...engine.secrets });

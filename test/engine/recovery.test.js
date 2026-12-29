@@ -29,8 +29,8 @@ test('R8: a killed server starts again with its files, and a folder is never sha
   const marp = await fakeMarp();
   const dataDir = newFolder();
   const main = fileURLToPath(new URL('../../src/main.js', import.meta.url));
-  const web = sparePorts();
-  const env = { ...process.env, MARP_URL: marp.url.href, MARP_FILES_KEY: KEY, MARP_FILES_DATA: dataDir, MARP_FILES_PORT: String(web), MARP_FILES_ENGINE_PORT: String(sparePorts()), MARP_FILES_MIN_FREE_GB: '1' };
+  const web = await sparePorts();
+  const env = { ...process.env, MARP_URL: marp.url.href, MARP_FILES_KEY: KEY, MARP_FILES_DATA: dataDir, MARP_FILES_PORT: String(web), MARP_FILES_ENGINE_PORT: String(await sparePorts()), MARP_FILES_MIN_FREE_GB: '1' };
   const child = spawn(process.execPath, [main], { env, stdio: 'ignore' });
   let second;
   try {
@@ -40,14 +40,14 @@ test('R8: a killed server starts again with its files, and a folder is never sha
     await fetch(`${at}/v1/kinds/pictures`, { method: 'PUT', headers, body: '{"workersMayWrite":false}' });
     assert.equal((await fetch(`${at}/v1/files/pictures/p`, { method: 'PUT', headers, body: 'kept' })).status, 201);
 
-    await assert.rejects(start(testConfig(dataDir, marp.url), { say: () => {} }), /Another file server/);
+    await assert.rejects(start(await testConfig(dataDir, marp.url), { say: () => {} }), /Another file server/);
 
     assert.ok(existsSync(join(dataDir, 'running.json')), 'being refused must not disturb the server already there');
     const gone = new Promise((done) => child.once('exit', done));
     child.kill('SIGKILL');
     await gone;
 
-    second = await start(testConfig(dataDir, marp.url), { say: () => {} });
+    second = await start(await testConfig(dataDir, marp.url), { say: () => {} });
     const got = await fetch(`http://127.0.0.1:${second.port}/v1/files/pictures/p`, { headers });
     assert.equal(await got.text(), 'kept');
   } finally {
@@ -68,7 +68,7 @@ test('R8: an engine left behind is stopped, and a stranger with its number is no
     let running;
     try {
       writeFileSync(join(dataDir, 'running.json'), JSON.stringify({ server: 2 ** 30, engine: idle.pid }));
-      running = await start(testConfig(dataDir, marp.url), { say: () => {} });
+      running = await start(await testConfig(dataDir, marp.url), { say: () => {} });
       await new Promise((done) => setTimeout(done, 200));
       assert.equal(idle.exitCode !== null || idle.signalCode !== null, leftover);
     } finally {
