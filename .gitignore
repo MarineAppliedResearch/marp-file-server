@@ -1,0 +1,19 @@
+node_modules/
+
+# --- The storage engine, fetched by `npm run engine:install` ---
+/engine/
+
+# --- Stored files, when the data folder is left at its default ---
+/data/
+
+# --- Local configuration. .env.example stays committed ---
+.env
+.env.*
+!.env.example
+
+*.log
+Thumbs.db
+.DS_Store
+
+# --- Harness: machine-specific operational notes ---
+.marp/local/
