@@ -51,7 +51,37 @@
 
 Dive video is not kept here. That stays on the MARP video server.
 
-The first version is being built on its own branch.
+## Getting started
+
+Needs Node 22 or later. There is nothing to install with npm.
+
+```bash
+cp .env.example .env        # then fill in the three values it asks for
+npm run engine:install      # fetches the storage engine and checks it is genuine
+npm start
+```
+
+## The API
+
+Every address starts with `/v1`.
+
+| Request | What it does | Who may |
+| --- | --- | --- |
+| `GET /healthz` | Says whether the server is up | Anyone |
+| `GET /v1/status` | Version, storage engine state, free disk space | MARP |
+| `PUT /v1/kinds/{kind}` | Adds a kind of file, and says whether GPU workers may store it | MARP |
+| `GET /v1/kinds` | Lists the kinds | MARP |
+| `PUT /v1/files/{kind}/{path}` | Stores a file | MARP, and GPU workers if the kind allows it |
+| `GET /v1/files/{kind}/{path}` | Fetches a file, or part of one | Anybody signed in to MARP |
+| `HEAD /v1/files/{kind}/{path}` | Size, type and sha256 without the file | The same |
+| `DELETE /v1/files/{kind}/{path}` | Deletes a file | MARP, and GPU workers if the kind allows it |
+| `GET /v1/files/{kind}` | Lists files, a page at a time | MARP |
+
+Send `x-marp-sha256` with an upload to have it checked on arrival. The reply always carries the sha256 of what was stored.
+
+## Backups
+
+Back up the whole data folder, with the server stopped. The list of files and their contents are kept separately inside it, and neither is any use without the other.
 
 ## Built on
 
