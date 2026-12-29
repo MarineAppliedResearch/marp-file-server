@@ -45,7 +45,7 @@ None. R9 and R10 are run by hand: one needs the disk, the other is a number, not
 
 ## Results
 
-2026-12-29, Windows. Linux has not been run yet.
+2026-12-29, on Windows, before the first run on GitHub.
 
 - `npm test`: 22 passed, 0 failed.
 - `npm run test:engine`: 12 passed, 0 failed, 29 seconds.
@@ -61,7 +61,9 @@ None. R9 and R10 are run by hand: one needs the disk, the other is a number, not
 - By hand against a real MARP: signed in 200, nobody 401, a made-up token 401, a person storing
   403, and 401 about 30 seconds after signing out.
 
-First run on GitHub, 2026-12-29: Linux passed. Windows failed 9 of 12 engine tests, because its
+First run on GitHub, 2026-12-29: Linux passed. Windows failed 8 of 12 engine tests, because its
 small disk had no room for a second kind of file. Fixed by claiming less space for each kind;
 `small-disk.test.js` failed before the fix and passes after it. After it, on Windows here:
 22 and 13 passed, and the file over 5 GB passed again.
+
+Second run on GitHub, same day: Windows and Linux both passed all 22 and 13.
