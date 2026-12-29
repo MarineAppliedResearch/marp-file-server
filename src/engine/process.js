@@ -25,7 +25,7 @@ export function enginePorts(first) {
 }
 
 /** The engine's command line. Tested, because a missing line here is a security hole. */
-export function engineArgs({ ports, filesDir, s3Config, minFreeBytes, maxVolumes = 0 }) {
+export function engineArgs({ ports, filesDir, s3Config, minFreeBytes, tuning = {} }) {
   return [
     'server',
     `-ip=${LOOPBACK}`,
@@ -41,7 +41,7 @@ export function engineArgs({ ports, filesDir, s3Config, minFreeBytes, maxVolumes
     '-master.heartbeatInterval=200ms',
     `-volume.port=${ports.volume}`,
     `-volume.port.grpc=${ports.volumeGrpc}`,
-    `-volume.max=${maxVolumes}`, // 0: as many as the disk has room for
+    `-volume.max=${tuning.maxVolumes ?? 0}`, // 0: as many as the disk has room for
     `-volume.minFreeSpace=${Math.max(1, Math.round(minFreeBytes / 1024 ** 3))}GiB`,
     '-filer',
     `-filer.port=${ports.filer}`,
@@ -76,7 +76,18 @@ function writeEngineConfig(configDir, secrets) {
     signing('jwt.filer_signing.read', secrets.filerRead),
   ].join('\n'), { mode: 0o600 });
   // By default each kind of file claims seven volumes at once, which fills a small disk.
-  writeFileSync(join(configDir, 'master.toml'), '[master.volume_growth]\ncopy_1 = 1\n');
+  // Its own maintenance would also turn full volumes into a form that cannot give space back.
+  writeFileSync(join(configDir, 'master.toml'), `[master.volume_growth]
+copy_1 = 1
+
+[master.maintenance]
+scripts = """
+  lock
+  volume.deleteEmpty -quietFor=24h -apply
+  s3.clean.uploads -timeAgo=24h
+  unlock
+"""
+`);
   const path = join(configDir, 'engine-s3.json');
   writeFileSync(path, JSON.stringify({
     identities: [{
@@ -115,11 +126,11 @@ export class Engine {
    * @param {string} options.dataDir where files, settings and logs go.
    * @param {number} options.firstPort the first of the eight ports.
    * @param {number} options.minFreeBytes disk space the engine must leave.
-   * @param {number} [options.maxVolumes] pretends the disk is small, for tests.
+   * @param {object} [options.tuning] `maxVolumes` and `reclaimSeconds`, for tests.
    * @param {(signal: AbortSignal) => Promise<void>} options.ready resolves once the engine can store.
    */
-  constructor({ program, dataDir, firstPort, minFreeBytes, maxVolumes, ready, say = console.log }) {
-    Object.assign(this, { program, dataDir, minFreeBytes, maxVolumes, ready, say });
+  constructor({ program, dataDir, firstPort, minFreeBytes, tuning, ready, say = console.log }) {
+    Object.assign(this, { program, dataDir, minFreeBytes, tuning, ready, say });
     this.ports = enginePorts(firstPort);
     this.configDir = join(dataDir, 'config');
     this.filesDir = join(dataDir, 'files');
@@ -161,7 +172,7 @@ export class Engine {
 
   async #launch() {
     this.state = 'starting';
-    const args = engineArgs({ ports: this.ports, filesDir: this.filesDir, s3Config: this.s3Config, minFreeBytes: this.minFreeBytes, maxVolumes: this.maxVolumes });
+    const args = engineArgs({ ports: this.ports, filesDir: this.filesDir, s3Config: this.s3Config, minFreeBytes: this.minFreeBytes, tuning: this.tuning });
     // It reads security.toml from the folder it runs in.
     const child = spawn(this.program, args, { cwd: this.configDir, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     this.child = child;
@@ -182,7 +193,17 @@ export class Engine {
       throw new Error(`The storage engine did not start (${outcome}). See ${join(this.dataDir, 'engine.log')}.`);
     }
     this.state = 'running';
+    // It is meant to do this by itself, and in our tests it did not.
+    const reclaiming = setInterval(() => this.reclaim().catch((error) => this.say(`Could not take back disk space: ${error.message}`)), (this.tuning?.reclaimSeconds ?? 300) * 1000);
+    ended.then(() => clearInterval(reclaiming));
     ended.then((why) => { if (!this.stopping) this.#restart(why); });
+  }
+
+  /** Takes back the disk space of deleted files, wherever a tenth or more of a volume is waste. */
+  async reclaim() {
+    const res = await fetch(`http://${LOOPBACK}:${this.ports.master}/vol/vacuum?garbageThreshold=0.1`);
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    await res.arrayBuffer();
   }
 
   async #restart(why) {

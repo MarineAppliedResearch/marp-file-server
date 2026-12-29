@@ -50,6 +50,7 @@ async function readJson(req) {
  * @param {object} parts
  * @param {import('./engine/store.js').Store} parts.store
  * @param {import('./kinds.js').Kinds} parts.kinds
+ * @param {import('./usage.js').Usage} parts.usage
  * @param {{state: string, restarts: number}} parts.engine
  * @param {(headers: object) => Promise<object|null>} parts.whoIs see `createAuth`.
  * @param {string} parts.dataDir
@@ -57,7 +58,7 @@ async function readJson(req) {
  * @param {string} parts.version
  * @param {{cert: string, key: string}|null} [parts.tls]
  */
-export function createFileServer({ store, kinds, engine, whoIs, dataDir, minFreeBytes, version, tls = null, say = console.error }) {
+export function createFileServer({ store, kinds, usage, engine, whoIs, dataDir, minFreeBytes, version, tls = null, say = console.error }) {
   const startedAt = new Date().toISOString();
 
   const disk = async () => {
@@ -88,10 +89,14 @@ export function createFileServer({ store, kinds, engine, whoIs, dataDir, minFree
     const sha256 = req.headers['x-marp-sha256']?.toLowerCase() || null;
     if (sha256 && !/^[0-9a-f]{64}$/.test(sha256)) throw refuse(400, 'BAD_SHA256', 'x-marp-sha256 is not a sha256.');
     if (!sha256 && size > PART_BYTES) throw refuse(400, 'SHA256_NEEDED', 'Files over 16 MB must be sent with x-marp-sha256.');
+    const { maxBytes } = kinds.get(kind);
+    if (maxBytes != null && size > maxBytes) throw refuse(413, 'OVER_LIMIT', `That file is larger than everything ${kind} may use.`);
     if ((await disk()).freeBytes - size < minFreeBytes) throw refuse(507, 'DISK_FULL', 'The file server is too full to take that file.');
-    const stored = await store.put(kind, path, req, { size, sha256, type: req.headers['content-type'] || 'application/octet-stream' });
+    const stored = await usage.whileStoring(kind, path, () => store.put(kind, path, req, { size, sha256, type: req.headers['content-type'] || 'application/octet-stream' }));
     reply(res, 201, { kind, path, ...stored });
   }
+
+  const describe = (name) => ({ name, maxBytes: null, ...kinds.get(name), ...usage.of(name) });
 
   async function sendFile(req, res, kind, path) {
     const headers = Object.fromEntries(PASSED_ON.filter((h) => req.headers[h]).map((h) => [h, req.headers[h]]));
@@ -120,14 +125,16 @@ export function createFileServer({ store, kinds, engine, whoIs, dataDir, minFree
     }
     if (area === 'kinds' && !rest.length) {
       await marpOnly(req);
-      if (kind === undefined && method === 'GET') return reply(res, 200, { kinds: kinds.list() });
+      if (kind === undefined && method === 'GET') return reply(res, 200, { kinds: kinds.list().map(({ name }) => describe(name)) });
       if (kind !== undefined && method === 'PUT') {
         if (!isKindName(kind)) throw refuse(400, 'BAD_KIND', 'A kind is 2 to 40 lower-case letters, digits and hyphens.');
-        const { workersMayWrite } = await readJson(req);
+        const { workersMayWrite, maxBytes = null } = await readJson(req);
         if (typeof workersMayWrite !== 'boolean') throw refuse(400, 'BAD_KIND', 'Say whether workersMayWrite is true or false.');
+        if (maxBytes !== null && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) throw refuse(400, 'BAD_KIND', 'maxBytes is a whole number of bytes, or null for no limit.');
         await store.ensureKind(kind);
-        kinds.set(kind, { workersMayWrite });
-        return reply(res, 200, { name: kind, workersMayWrite });
+        kinds.set(kind, { workersMayWrite, maxBytes });
+        const removed = await usage.rotate(kind);
+        return reply(res, 200, { ...describe(kind), removed });
       }
     }
     if (area === 'files' && kind !== undefined) {
@@ -141,7 +148,7 @@ export function createFileServer({ store, kinds, engine, whoIs, dataDir, minFree
       if (rest.length) {
         if (method === 'GET' || method === 'HEAD') { await signedIn(req); known(kind); return sendFile(req, res, kind, filePath(rest.join('/'))); }
         if (method === 'PUT') { await mayWrite(req, kind); known(kind); return storeFile(req, res, kind, filePath(rest.join('/'))); }
-        if (method === 'DELETE') { await mayWrite(req, kind); known(kind); await store.remove(kind, filePath(rest.join('/'))); return reply(res, 204); }
+        if (method === 'DELETE') { await mayWrite(req, kind); known(kind); const path = filePath(rest.join('/')); await store.remove(kind, path); usage.forget(kind, path); return reply(res, 204); }
       }
     }
     throw refuse(404, 'NOT_FOUND', 'There is nothing at that address.');
@@ -160,5 +167,7 @@ export function createFileServer({ store, kinds, engine, whoIs, dataDir, minFree
   };
 
   const options = { requestTimeout: 0, headersTimeout: 30_000 }; // a large upload may take hours
-  return tls ? https.createServer({ ...options, cert: readFileSync(tls.cert), key: readFileSync(tls.key) }, listener) : http.createServer(options, listener);
+  const server = tls ? https.createServer({ ...options, cert: readFileSync(tls.cert), key: readFileSync(tls.key) }, listener) : http.createServer(options, listener);
+  server.timeout = 120_000; // with nothing at all moving, so a dead connection does not last for ever
+  return server;
 }

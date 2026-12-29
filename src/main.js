@@ -9,6 +9,7 @@ import { installedProgram } from './engine/release.js';
 import { Store } from './engine/store.js';
 import { Kinds } from './kinds.js';
 import { createFileServer } from './server.js';
+import { Usage } from './usage.js';
 
 const here = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
@@ -18,14 +19,15 @@ export async function start(config, { say = console.log } = {}) {
 
   let store;
   const engine = new Engine({
-    program, say, dataDir: config.dataDir, firstPort: config.enginePort, minFreeBytes: config.minFreeBytes, maxVolumes: config.maxVolumes,
+    program, say, dataDir: config.dataDir, firstPort: config.enginePort, minFreeBytes: config.minFreeBytes, tuning: config.engineTuning,
     ready: (signal) => store.waitUntilReady({ signal }),
   });
   store = new Store({ port: engine.ports.s3, ...engine.secrets });
 
+  const kinds = new Kinds(engine.configDir);
+  const usage = new Usage({ store, kinds });
   const server = createFileServer({
-    store, engine,
-    kinds: new Kinds(engine.configDir),
+    store, engine, kinds, usage,
     whoIs: createAuth({ key: config.key, ask: askMarp(config) }),
     dataDir: config.dataDir, minFreeBytes: config.minFreeBytes, tls: config.tls,
     version: JSON.parse(readFileSync(here('package.json'), 'utf8')).version,
@@ -39,6 +41,7 @@ export async function start(config, { say = console.log } = {}) {
   };
   try {
     await engine.start();
+    await usage.load();
     await new Promise((done, failed) => { server.once('error', failed); server.listen(config.port, config.host, done); });
   } catch (error) {
     await stop();

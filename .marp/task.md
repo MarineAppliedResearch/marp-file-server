@@ -1,61 +1,39 @@
 ---
 task: MarineAppliedResearch/MARP#40
-repos: [marp-file-server]
+repos: [marp-file-server, marp-api]
 status: implementing
 needs: []
 ---
 
 ## Goal
 
-MARP's files can live on their own server instead of inside the MARP API. This first version
-stores, fetches and deletes files safely on Windows and Linux. MARP does not use it yet.
+MARP keeps its map tiles on the file server, within the size limit set on MARP's admin page.
 
 ## Requirements
 
-- **R1** — One command starts the server and its storage engine, on Windows and on Linux.
-- **R2** — The engine is fetched as a pinned version and refused if its fingerprint is wrong.
-- **R3** — Nothing but this server can reach the engine, and the engine reports nothing to its makers.
-- **R4** — MARP, and GPU workers where MARP allows it, can store and delete files through this
-  server's own API. Only MARP can list them.
-- **R5** — Part of a file can be fetched, so a large download can carry on after a break.
-- **R6** — An upload that arrives damaged is refused, and never replaces a good file.
-- **R7** — Anybody signed in to MARP can fetch any file with no second sign-in. Everybody else is
-  refused.
-- **R8** — If the engine stops, it is started again. If this server was killed, the next start
-  clears up the engine it left behind.
-- **R9** — Files larger than 5 GB work.
-- **R10** — The cost of going through this server is measured.
+- **R1** — A kind of file may have a size limit, set by MARP. Past it the oldest files are
+  removed until 90% of it is used. A lowered limit applies at once.
+- **R2** — A kind with no limit never loses a file by itself.
+- **R3** — The disk space of removed files is given back.
+- **R4** — Limits, counts and order survive a restart.
+- **R5** — With a file server set up, MARP stores tiles there and none on its own disk. Without
+  one, MARP keeps them itself, as before.
+- **R6** — Maps keep working while the file server is down.
+- **R7** — MARP's admin page has a File storage section: the file server's state and free space,
+  and the tile limit.
+- **R9** — With a public address set for the file server, MARP points browsers at it instead of
+  passing tiles on. The map addresses do not change.
+- **R8** — Tiles already kept can be copied over, and each copy is checked.
 
 ## Open assumptions
 
-- [x] **A1 · architectural · blocking** — answered 2026-12-29: our own server with an unchanged
-  engine hidden inside, not a renamed copy of its code.
-- [x] **A2 · environment · blocking** — answered 2026-12-29: it must run on Windows or Linux.
-- [x] **A3 · security/permissions · blocking** — answered 2026-12-29: signed in to MARP is signed
-  in to the file server. No expiring links.
-- [x] **A4 · security/permissions · blocking** — answered 2026-12-29: MARP and GPU workers may
-  store and delete. MARP says, for each kind of file, whether workers may; so a worker cannot
-  delete, say, species pictures.
-- [x] **A5 · security/permissions · blocking** — answered 2026-12-29: anybody signed in to MARP may
-  fetch any file.
-- [x] **A6 · behavioural · blocking** — answered 2026-12-29: a sign-in is remembered for at most 30
-  seconds, so signing out of MARP reaches the file server within that.
-
-## Decisions
-
-- **2026-12-29** — No npm dependencies.
-- **2026-12-29** — Size limits and removing old files are the next piece, not this one.
-
-## Plan
-
-1. Fetch, check and unpack the engine.
-2. Start it locked down, watch it, stop it.
-3. The API over it, with sign-in.
-4. Tests on both systems, then the speed measurement.
-
-## Acceptance criteria
-
-Both test tiers pass on Windows and Linux.
+- [x] **A1 · behavioural · blocking** — answered 2026-12-29: tiles go round-robin, the oldest
+  stored first, to the limit MARP already has a setting for.
+- [x] **A2 · product/UI · blocking** — answered 2026-12-29: file server settings go in a file
+  storage section on MARP's admin page.
+- [x] **A3 · architectural · blocking** — answered 2026-12-29: browsers go on asking MARP, and MARP
+  passes the file on. Sending straight from the file server must also be available, for when it
+  has its own port and certificate.
 
 ## Status
 

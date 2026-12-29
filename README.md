@@ -70,7 +70,7 @@ The [MARP umbrella repository](https://github.com/MarineAppliedResearch/MARP) se
 
 ### Where it is up to
 
-The server works. MARP does not store its own files on it yet; map tiles are planned first. Size limits and removing old files, set from MARP, come after that. The plan and the reasons behind it are in [MARP#40](https://github.com/MarineAppliedResearch/MARP/issues/40).
+The server works, with size limits set from MARP. Map tiles are the first of MARP's own files to move here, and the rest follow one kind at a time. The plan and the reasons behind it are in [MARP#40](https://github.com/MarineAppliedResearch/MARP/issues/40).
 
 ## What it does
 
@@ -78,6 +78,7 @@ The server works. MARP does not store its own files on it yet; map tiles are pla
 - **Runs on Windows and on Linux,** as the same program.
 - **Uses MARP's sign-in.** There are no separate accounts and no expiring links. Signing out of MARP reaches this server within 30 seconds.
 - **Checks every upload.** A file that arrives cut short is refused, and so is one that does not match the sha256 sent with it.
+- **Keeps to the limits MARP sets.** Each kind of file is either kept for ever or has a size limit. Past the limit the oldest files are removed until 90% of it is used, and the disk space is given back within a few minutes.
 - **Looks after itself.** If the storage engine stops, it is started again.
 
 ## Getting started
@@ -110,8 +111,8 @@ Every address starts with `/v1`.
 | --- | --- | --- |
 | `GET /healthz` | Says whether the server is up | Anyone |
 | `GET /v1/status` | Version, storage engine state, free disk space | MARP |
-| `PUT /v1/kinds/{kind}` | Adds a kind of file, and says whether GPU workers may store it | MARP |
-| `GET /v1/kinds` | Lists the kinds | MARP |
+| `PUT /v1/kinds/{kind}` | Adds or changes a kind of file: `workersMayWrite`, and `maxBytes` or null to keep everything. A lowered limit applies at once | MARP |
+| `GET /v1/kinds` | Lists the kinds, with their limits and what each one uses | MARP |
 | `PUT /v1/files/{kind}/{path}` | Stores a file | MARP, and GPU workers if the kind allows it |
 | `GET /v1/files/{kind}/{path}` | Fetches a file, or part of one | Anybody signed in to MARP |
 | `HEAD /v1/files/{kind}/{path}` | Size, type and sha256 without the file | The same |

@@ -14,6 +14,7 @@ async function serve(parts, run) {
       get: async () => ({ status: 200, headers: { 'content-type': 'text/html', 'x-secret': 'internal' }, sha256: 'abc', stream: Readable.from(['<script>']) }),
     },
     kinds: { get: () => ({ workersMayWrite: false }) },
+    usage: { whileStoring: (kind, path, work) => work() },
     engine: { state: 'running', restarts: 0 },
     whoIs: async () => ({ is: 'marp' }), dataDir: tmpdir(), minFreeBytes: 0, version: '0', say: () => {}, ...parts,
   });
