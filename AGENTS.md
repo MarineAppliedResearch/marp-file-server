@@ -393,10 +393,16 @@ The human is the programmer; the agent is the assistant.
 ## This repository
 
 ```
-src/server.js            the HTTP API. The only thing the network can reach
+src/api.js               every address: what it does, who may, and what its documentation says
+src/server.js            answers requests from that table. The only thing the network can reach
+src/docs.js              /api-docs, /openapi.json and /developer-docs, drawn from the code
 src/auth.js              who is asking: MARP itself, or somebody signed in to MARP
 src/kinds.js             the kinds of file MARP has defined: who may write each, and whether it is kept for good
 src/usage.js             what each kind uses, and removing the oldest past its limit
+src/removals.js          which files went to stay within a limit, for MARP to ask about
+src/files.js             storing and deleting one, with everything that has to know
+src/uploads.js           large uploads that carry on after a broken connection
+src/copies.js            the second copy of files kept for good, on another disk
 src/config.js            reads .env
 src/engine/release.js    which engine version, its fingerprints, and fetching it
 src/engine/process.js    starts, watches and stops the engine
@@ -409,6 +415,8 @@ src/engine/store.js      talks to the engine over S3
 - **Its usage reporting is always off.** It is on by default and sends to its makers.
 - **The engine is replaceable.** Only `src/engine/` may know it is SeaweedFS. MARP and the
   GPU workers speak this server's own API and never S3.
+- **A new address goes in `src/api.js` and nowhere else.** That is what puts it in `/api-docs`.
+- **Files are never taken as deleted because they are missing.** Second copies are for that day.
 - **Updating the engine** is a new version and new fingerprints in `src/engine/release.js`,
   then the tests. Do not patch the engine.
 - **No npm dependencies.** Node's own library covers what this needs. Ask before adding one.
@@ -421,4 +429,6 @@ src/engine/store.js      talks to the engine over S3
 | `npm test` | Everything that needs no engine. Seconds |
 | `npm run test:engine` | Starts a real engine on spare ports with a throwaway folder. Half a minute |
 | `npm run test:large` | A file over 5 GB. Needs about 15 GB of disk, so not in CI |
+| `npm run test:service` | Installs it as a service, kills it, and waits for it to come back. CI only |
 | `npm run speed` | Measures the cost of going through this server. Not a test |
+| `node scripts/heavy-use.js <folder>` | Fills a throwaway server past its limit with real files while others browse. Not a test |

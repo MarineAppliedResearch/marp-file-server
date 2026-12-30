@@ -32,15 +32,9 @@
   <img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-a7ec35">
 </p>
 
-<table width="100%">
-  <tr>
-    <td align="center" bgcolor="#03101f">
-      <br>
-      <img src="assets/marp-logo.png" alt="MARP logo" width="430">
-      <br><br>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="assets/readme/marp-logo.png" alt="MARP logo" width="520">
+</p>
 
 ## Where it fits in MARP
 
@@ -78,8 +72,9 @@ The server works, with size limits set from MARP. Map tiles are the first of MAR
 - **Runs on Windows and on Linux,** as the same program.
 - **Uses MARP's sign-in.** There are no separate accounts and no expiring links. Signing out of MARP reaches this server within 30 seconds.
 - **Checks every upload.** A file that arrives cut short is refused, and so is one that does not match the sha256 sent with it.
-- **Keeps originals for good.** Files that cannot be made again, such as raw ROV files and models, are never removed to save space, and a size limit on them is refused.
-- **Keeps to the limits MARP sets.** Files that can be made again, such as map tiles, may have a size limit. Past it the oldest files are removed until 90% of it is used, and the disk space is given back within a few minutes.
+- **Carries on after a broken connection.** A large upload picks up where it stopped, even after either side restarts.
+- **Keeps originals for good.** Files that cannot be made again, such as raw ROV files and models, are never removed to save space, and a size limit on them is refused. They can have a second copy on another disk.
+- **Keeps to the limits MARP sets.** Files that can be made again, such as map tiles, may have a size limit, alone or shared between kinds. Past it, the oldest or least viewed go until 90% of it is used, and MARP can ask which ones went. The disk space is given back within minutes. While files pour in without a pause, it can run about a gigabyte behind.
 - **Looks after itself.** If the storage engine stops, it is started again.
 
 ## Getting started
@@ -106,25 +101,50 @@ MARP must be a version that answers `GET /api/v2/auth/principal`, which is how t
 
 ## The API
 
-Every address starts with `/v1`.
+A running file server documents itself, the way MARP does. No sign-in is needed.
 
-| Request | What it does | Who may |
-| --- | --- | --- |
-| `GET /healthz` | Says whether the server is up | Anyone |
-| `GET /v1/status` | Version, storage engine state, free disk space | MARP |
-| `PUT /v1/kinds/{kind}` | Adds or changes a kind of file: `workersMayWrite`, `keep`, and `maxBytes` or null for no limit. A kind added without a limit is kept for good unless `keep` is false. A lowered limit applies at once. 409 for a limit on a kind that is kept, or for un-keeping one that holds files | MARP |
-| `GET /v1/kinds` | Lists the kinds, with their limits and what each one uses | MARP |
-| `PUT /v1/files/{kind}/{path}` | Stores a file | MARP, and GPU workers if the kind allows it |
-| `GET /v1/files/{kind}/{path}` | Fetches a file, or part of one | Anybody signed in to MARP |
-| `HEAD /v1/files/{kind}/{path}` | Size, type and sha256 without the file | The same |
-| `DELETE /v1/files/{kind}/{path}` | Deletes a file | MARP, and GPU workers if the kind allows it |
-| `GET /v1/files/{kind}` | Lists files, a page at a time | MARP |
+| Address | What is there |
+| --- | --- |
+| `/api-docs` | Every request, who may make it, what to send and what comes back |
+| `/openapi.json` | The same, for programs |
+| `/developer-docs` | How the code is put together |
 
-Send `x-marp-sha256` with an upload to have it checked on arrival. The reply always carries the sha256 of what was stored.
+They are drawn from the code that answers the requests, so they always match the version that is running.
+
+What the API covers:
+
+- **Files:** store, fetch whole or in part, delete, list, and ask about or delete thousands at once.
+- **Uploads:** send a large file in as many goes as it takes, and carry on after a broken connection.
+- **Kinds and limits:** what is kept for good, what has a size limit, and which files were removed to stay within one.
+- **The server:** its disk, its storage engine and its second copies.
+
+## Second copies
+
+Set `MARP_FILES_COPY_DIR` to a folder on another disk, and every file that is kept for good is copied there as soon as it is stored. They are ordinary files in ordinary folders. A file MARP deletes or replaces keeps its old copy for 30 days.
+
+| Command | What it does |
+| --- | --- |
+| `npm run copies -- check` | Reads every copy and checks it is undamaged |
+| `npm run copies -- restore` | Puts back files the server no longer has, such as after a lost disk |
+| `npm run copies -- deleted` | Lists what was deleted or replaced lately |
+| `npm run copies -- restore-deleted <kind> <path>` | Puts one of those back |
+| `npm run copies -- adopt` | Gives the folder to this server, after it has been rebuilt |
+
+## Starting with the computer
+
+```bash
+npm run service -- install    # as an administrator on Windows, with sudo on Linux
+npm run service -- status
+npm run service -- remove     # no files are touched
+```
+
+It starts with the computer, without anybody signing in, and starts again if it ever stops. It runs as whoever installed it. Its log is `server.log` in the data folder.
 
 ## Backups
 
-Back up the whole data folder, with the server stopped. The list of files and their contents are kept separately inside it, and neither is any use without the other.
+Files that can be made again need no backup. For the rest, set up second copies.
+
+To back up everything instead, copy the whole data folder with the server stopped. The list of files and their contents are kept separately inside it, and neither is any use without the other.
 
 ## Built on
 

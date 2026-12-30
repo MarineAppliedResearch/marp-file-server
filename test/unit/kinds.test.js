@@ -30,7 +30,7 @@ test('a kind kept for good is refused a limit, and is left as it was', () => {
   add(kinds, 'raw-files', {});
   assert.match(add(kinds, 'raw-files', { maxBytes: LIMIT }, 5).refused, /kept for good/);
   assert.match(add(kinds, 'raw-files', { keep: true, maxBytes: LIMIT }, 5).refused, /kept for good/);
-  assert.deepEqual(kinds.get('raw-files'), { workersMayWrite: false, keep: true, maxBytes: null });
+  assert.deepEqual([kinds.get('raw-files').keep, kinds.get('raw-files').maxBytes], [true, null]);
 });
 
 test('files kept for good cannot be made removable, even in one step with a limit', () => {
@@ -59,4 +59,19 @@ test('kinds saved before this rule are kept for good when they had no limit', ()
 test('what is kept is remembered after a restart', () => {
   add(new Kinds(dir), 'raw-files', {});
   assert.match(add(new Kinds(dir), 'raw-files', { maxBytes: LIMIT }, 1).refused, /kept for good/);
+});
+
+test('a shared limit is refused for anything kept, unknown, or already limited', () => {
+  const kinds = new Kinds(dir);
+  const want = (name, names) => { const settled = kinds.settleLimit(name, { kinds: names, maxBytes: LIMIT, reduceToPercent: 90, takeFrom: 'listed-order' }); if (!settled.refused) kinds.setLimit(name, settled); return settled.refused; };
+  add(kinds, 'full-frames', { keep: false }); add(kinds, 'thumbnails', { keep: false }); add(kinds, 'raw-files', {}); add(kinds, 'map-tiles', { maxBytes: LIMIT });
+  assert.match(want('pictures', ['thumbnails', 'raw-files']), /kept for good/);
+  assert.match(want('pictures', ['thumbnails', 'nothing']), /not set up/);
+  assert.match(want('pictures', ['thumbnails', 'map-tiles']), /limit of its own/);
+  assert.equal(want('pictures', ['full-frames', 'thumbnails']), undefined);
+  assert.match(want('others', ['thumbnails']), /already under/);
+  assert.equal(want('pictures', ['full-frames', 'thumbnails']), undefined); // changing it is fine
+  assert.match(add(kinds, 'thumbnails', { keep: true }).refused, /shared limit pictures/);
+  assert.match(add(kinds, 'thumbnails', { maxBytes: 5 }).refused, /shared limit pictures/);
+  assert.deepEqual(new Kinds(dir).limitOf('thumbnails').kinds, ['full-frames', 'thumbnails']);
 });

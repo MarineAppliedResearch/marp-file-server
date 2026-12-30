@@ -9,11 +9,12 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { Log } from '../log.js';
 
 const LOOPBACK = '127.0.0.1';
 const PORTS = ['master', 'masterGrpc', 'volume', 'volumeGrpc', 'filer', 'filerGrpc', 's3', 's3Grpc'];
@@ -149,7 +150,7 @@ export class Engine {
       if (!await portIsFree(port)) throw new Error(`Port ${port} (engine ${name}) is in use. Set MARP_FILES_ENGINE_PORT to another number.`);
     }
     this.s3Config = writeEngineConfig(this.configDir, this.secrets);
-    this.log = createWriteStream(join(this.dataDir, 'engine.log'), { flags: 'a' });
+    this.log = new Log(join(this.dataDir, 'engine.log'));
     await this.#launch();
   }
 
@@ -202,8 +203,8 @@ export class Engine {
   /** Takes back the disk space of deleted files, wherever a tenth or more of a volume is waste. */
   async reclaim() {
     const res = await fetch(`http://${LOOPBACK}:${this.ports.master}/vol/vacuum?garbageThreshold=0.1`);
-    if (!res.ok) throw new Error(`status ${res.status}`);
     await res.arrayBuffer();
+    if (!res.ok && res.status !== 409) throw new Error(`status ${res.status}`); // 409: still busy with the last one
   }
 
   async #restart(why) {
