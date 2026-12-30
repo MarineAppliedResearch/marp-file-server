@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -64,6 +64,18 @@ test('it is unpacked once, by servers starting together too, and older ones go',
     await engineProgram(dir, (t) => said.push(t));
     assert.equal(statSync(one).mtimeMs, mtimeMs);
     assert.equal(said.length, 1);
+  });
+});
+
+test('one that another server is still unpacking is left alone, and one abandoned long ago goes', async () => {
+  await folder(async (dir) => {
+    const { program } = buildFor();
+    writeFileSync(join(dir, `${program}.1.new`), 'being written');
+    writeFileSync(join(dir, `${program}.2.new`), 'abandoned');
+    const yesterday = Date.now() / 1000 - 86400;
+    utimesSync(join(dir, `${program}.2.new`), yesterday, yesterday);
+    await engineProgram(dir);
+    assert.deepEqual(readdirSync(dir).sort(), [program, `${program}.1.new`]);
   });
 });
 
