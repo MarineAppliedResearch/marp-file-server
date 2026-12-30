@@ -36,6 +36,7 @@ test('it starts as a service, comes back after being killed, and can be removed'
   service('status');
   service('remove');
   await until('it to stop', false, 60);
+  assert.match(readFileSync('data/server.log', 'utf8').trim().split('\n').at(-1), /Stopping/, 'it was cut off');
   await sleep(70_000);
   assert.equal(await up(), false); // and it stays stopped
 });
