@@ -402,7 +402,9 @@ src/usage.js             what each kind uses, and removing the oldest past its l
 src/removals.js          which files went to stay within a limit, for MARP to ask about
 src/files.js             storing and deleting one, with everything that has to know
 src/uploads.js           large uploads that carry on after a broken connection
-src/copies.js            the second copy of files kept for good, on another disk
+src/backups.js           where backups go, and which files go there
+src/copies.js            one MARP's files, copied to one of those places, and restored
+src/folders.js           this computer's drives and folders, for choosing a place
 src/config.js            reads .env
 src/engine/release.js    unpacks the engine in vendor/seaweedfs, and checks it is the one that was tested
 src/engine/process.js    starts, watches and stops the engine
@@ -416,7 +418,7 @@ src/engine/store.js      talks to the engine over S3
 - **The engine is replaceable.** Only `src/engine/` may know it is SeaweedFS. MARP and the
   GPU workers speak this server's own API and never S3.
 - **A new address goes in `src/api.js` and nowhere else.** That is what puts it in `/api-docs`.
-- **Files are never taken as deleted because they are missing.** Second copies are for that day.
+- **Files are never taken as deleted because they are missing.** Backups are for that day.
 - **Nothing is downloaded, at setup or at run time.** What this server needs is in this
   repository. The engine is too large for GitHub as it is, so it is kept packed.
 - **Updating the engine** is `npm run engine:pack`, with the programs from SeaweedFS's own release,
