@@ -146,3 +146,15 @@ test('when nothing can be removed, files are still taken in', async () => {
   for (let i = 0; i < 6; i += 1) await add('thumbnails', `t${i}`);
   assert.equal(usage.of('thumbnails').files, 6);
 });
+
+test('a long removal answers with how far it has got, and carries on', async () => {
+  const { usage, limit } = shared('listed-order', 100_000);
+  usage.store.removeMany = async () => { await new Promise((d) => setTimeout(d, 30)); return new Set(); };
+  for (let n = 0; n < 5000; n += 1) await usage.whileStoring('thumbnails', `t${n}`, async () => ({ size: 10 }));
+  limit.maxBytes = 1000;
+  const soon = await usage.rotateFor('thumbnails', 80);
+  assert.equal(soon.more, true);
+  assert.ok(soon.files >= 500 && soon.files < 4000, String(soon.files));
+  const done = await usage.rotateFor('thumbnails', 60_000);
+  assert.deepEqual([done.more, usage.of('thumbnails').bytes], [false, 500]);
+});

@@ -15,6 +15,8 @@ import { isKindName, REMOVE_FIRST, TAKE_FROM } from './kinds.js';
 const PASSED_BACK = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
 const PASSED_ON = ['range', 'if-none-match', 'if-modified-since', 'if-range'];
 const MOST_PATHS = 10_000;
+/** Lowering a limit may remove more than anybody would wait for. */
+const ANSWER_WITHIN_MS = 20_000;
 
 /** @param {object} [more] added to the reply's `error`. */
 export const refuse = (status, code, message, more) => Object.assign(new StoreError(status, code, message), { more });
@@ -80,7 +82,7 @@ const limitFields = {
   takeFrom: text('`listed-order` empties the first kind before touching the next. `oldest-of-all` takes whichever file is first to go across all of them.', { enum: TAKE_FROM, default: TAKE_FROM[0] }),
 };
 const Limit = object({ name: text('Its name.'), ...limitFields, bytes: count('What they use now.'), lastRotation: Rotation });
-const Removed = object({ files: count('How many files went.'), bytes: count('How much space they used.') });
+const Removed = object({ files: count('How many files went.'), bytes: count('How much space they used.'), more: flag('It is still removing, and carries on by itself.') });
 const Stored = object({ kind: text('The kind.'), path: text('The path.'), size: count('Bytes stored.'), sha256: text('What was stored, as a sha256.') });
 const Upload = object({
   id: text('Use this in the addresses below.'), kind: text('Where it is going.'), path: text('Where it is going.'), size: count('How large the whole file is.'), sha256: text('What it must match.'),
@@ -291,7 +293,7 @@ export function api({ store, files, kinds, usage, uploads, removals, copies, eng
         await store.ensureKind(kind);
         kinds.set(kind, settled);
         if (copying) copies.catchUp(kind).catch((error) => say(`Could not look for files to copy: ${error.message}`));
-        const removed = await usage.rotate(kind);
+        const removed = await usage.rotateFor(kind, ANSWER_WITHIN_MS);
         return { ...describe(kind), removed };
       },
     },
@@ -316,7 +318,7 @@ export function api({ store, files, kinds, usage, uploads, removals, copies, eng
         const settled = kinds.settleLimit(name, { kinds: names, maxBytes, reduceToPercent, takeFrom });
         if (settled.refused) throw refuse(409, 'LIMIT_REFUSED', settled.refused);
         kinds.setLimit(name, settled);
-        const removed = await usage.rotate(names[0]);
+        const removed = await usage.rotateFor(names[0], ANSWER_WITHIN_MS);
         return { ...describeLimit(name), removed };
       },
     },

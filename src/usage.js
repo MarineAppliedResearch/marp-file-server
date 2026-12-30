@@ -170,10 +170,20 @@ export class Usage {
   rotate(name) {
     const limit = this.#limit(name);
     if (!limit) return Promise.resolve({ files: 0, bytes: 0 });
-    if (!this.limits.has(limit.key)) this.limits.set(limit.key, { rotating: null, batch: null, last: null });
+    if (!this.limits.has(limit.key)) this.limits.set(limit.key, { rotating: null, batch: null, last: null, removed: null });
     const state = this.limits.get(limit.key);
     state.rotating ??= this.#rotate(name, state).finally(() => { state.rotating = null; });
     return state.rotating;
+  }
+
+  /** The same, but answers after `ms` with how far it has got. It carries on by itself. */
+  async rotateFor(name, ms) {
+    const limit = this.#limit(name);
+    if (!limit) return { files: 0, bytes: 0, more: false };
+    const work = this.rotate(name);
+    let timer;
+    const finished = await Promise.race([work.then(() => true), new Promise((done) => { timer = setTimeout(done, ms, false); })]).finally(() => clearTimeout(timer));
+    return { ...(finished ? await work : this.limits.get(limit.key).removed), more: !finished };
   }
 
   /** Files in the order they should go. */
@@ -194,6 +204,7 @@ export class Usage {
 
   async #rotate(name, state) {
     const removed = { files: 0, bytes: 0 };
+    state.removed = removed;
     let limit = this.#limit(name);
     if (this.#used(limit) <= limit.maxBytes) return removed;
     // Read afresh each time, since MARP may change it part way through.

@@ -32,7 +32,7 @@ test('a full kind loses its oldest files, and the disk space comes back', async 
     const onDisk = () => readdirSync(join(s.dataDir, 'files')).filter((f) => f.startsWith('marp-map-tiles_') && f.endsWith('.dat')).reduce((n, f) => n + statSync(join(s.dataDir, 'files', f)).size, 0);
     assert.ok(onDisk() >= 80 * MB);
     const answer = await limit(20 * MB);
-    assert.deepEqual(answer.removed, { files: 16, bytes: 64 * MB });
+    assert.deepEqual(answer.removed, { files: 16, bytes: 64 * MB, more: false });
     const { files } = await (await s.call('marp', 'GET', '/v1/files/map-tiles')).json();
     assert.deepEqual(files.map((f) => f.path), ['26', '27', '28', '29']);
     assert.equal((await s.call('person', 'GET', '/v1/files/pictures/kept')).status, 200);
