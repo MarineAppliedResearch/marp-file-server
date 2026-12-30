@@ -9,11 +9,12 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { Log } from '../log.js';
 
 const LOOPBACK = '127.0.0.1';
 const PORTS = ['master', 'masterGrpc', 'volume', 'volumeGrpc', 'filer', 'filerGrpc', 's3', 's3Grpc'];
@@ -149,7 +150,7 @@ export class Engine {
       if (!await portIsFree(port)) throw new Error(`Port ${port} (engine ${name}) is in use. Set MARP_FILES_ENGINE_PORT to another number.`);
     }
     this.s3Config = writeEngineConfig(this.configDir, this.secrets);
-    this.log = createWriteStream(join(this.dataDir, 'engine.log'), { flags: 'a' });
+    this.log = new Log(join(this.dataDir, 'engine.log'));
     await this.#launch();
   }
 
@@ -158,7 +159,8 @@ export class Engine {
     if (!existsSync(this.runFile)) return;
     let was;
     try { was = JSON.parse(readFileSync(this.runFile, 'utf8')); } catch { rmSync(this.runFile, { force: true }); return; }
-    if (was.server !== process.pid && /node/i.test(await commandLine(was.server) || '')) {
+    // The number may since have gone to something else, even to another Node program.
+    if (was.server !== process.pid && was.script && (await commandLine(was.server) || '').includes(was.script)) {
       throw new Error(`Another file server (process ${was.server}) is using ${this.dataDir}. If it is not, delete ${this.runFile}.`);
     }
     // Matched on its folder too, since the number may since have gone to something else.
@@ -183,7 +185,7 @@ export class Engine {
       child.once('exit', (code, signal) => done(`exit ${code ?? signal}`));
     });
     this.ended = ended;
-    if (child.pid) writeFileSync(this.runFile, JSON.stringify({ server: process.pid, engine: child.pid }));
+    if (child.pid) writeFileSync(this.runFile, JSON.stringify({ server: process.pid, script: basename(process.argv[1] || ''), engine: child.pid }));
 
     const waiting = new AbortController();
     const outcome = await Promise.race([this.ready(waiting.signal).then(() => 'ready'), ended]);
@@ -202,8 +204,8 @@ export class Engine {
   /** Takes back the disk space of deleted files, wherever a tenth or more of a volume is waste. */
   async reclaim() {
     const res = await fetch(`http://${LOOPBACK}:${this.ports.master}/vol/vacuum?garbageThreshold=0.1`);
-    if (!res.ok) throw new Error(`status ${res.status}`);
     await res.arrayBuffer();
+    if (!res.ok && res.status !== 409) throw new Error(`status ${res.status}`); // 409: still busy with the last one
   }
 
   async #restart(why) {

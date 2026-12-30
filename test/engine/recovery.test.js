@@ -67,7 +67,7 @@ test('R8: an engine left behind is stopped, and a stranger with its number is no
     const idle = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', leftover ? `-dir=${join(dataDir, 'files')}` : 'something-else'], { stdio: 'ignore' });
     let running;
     try {
-      writeFileSync(join(dataDir, 'running.json'), JSON.stringify({ server: 2 ** 30, engine: idle.pid }));
+      writeFileSync(join(dataDir, 'running.json'), JSON.stringify({ server: leftover ? 2 ** 30 : idle.pid, script: 'main.js', engine: idle.pid }));
       running = await start(await testConfig(dataDir, marp.url), { say: () => {} });
       await new Promise((done) => setTimeout(done, 200));
       assert.equal(idle.exitCode !== null || idle.signalCode !== null, leftover);

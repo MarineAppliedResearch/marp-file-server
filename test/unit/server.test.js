@@ -8,13 +8,14 @@ import { createFileServer } from '../../src/server.js';
 /** The API over a pretend store, for refusals that are awkward to cause for real. */
 async function serve(parts, run) {
   const stored = [];
+  const usage = { mostBytes: () => Infinity, viewed: () => {} };
   const server = createFileServer({
+    files: { put: async (kind, path, body, about) => { for await (const _ of body); stored.push(path); return { size: about.size, sha256: 'x' }; } },
     store: {
-      put: async (kind, path, body, about) => { for await (const _ of body); stored.push(path); return { size: about.size, sha256: 'x' }; },
       get: async () => ({ status: 200, headers: { 'content-type': 'text/html', 'x-secret': 'internal' }, sha256: 'abc', stream: Readable.from(['<script>']) }),
     },
     kinds: { get: () => ({ workersMayWrite: false }) },
-    usage: { whileStoring: (kind, path, work) => work() },
+    usage,
     engine: { state: 'running', restarts: 0 },
     whoIs: async () => ({ is: 'marp' }), dataDir: tmpdir(), minFreeBytes: 0, version: '0', say: () => {}, ...parts,
   });

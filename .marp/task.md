@@ -1,39 +1,43 @@
 ---
 task: MarineAppliedResearch/MARP#40
-repos: [marp-file-server, marp-api]
+repos: [marp-file-server]
 status: implementing
 needs: []
 ---
 
 ## Goal
 
-MARP keeps its map tiles on the file server, within the size limit set on MARP's admin page.
+Everything the file server itself still needs before MARP moves more of its files there.
 
 ## Requirements
 
-- **R1** — A kind of file may have a size limit, set by MARP. Past it the oldest files are
-  removed until 90% of it is used. A lowered limit applies at once.
-- **R2** — A kind with no limit never loses a file by itself.
-- **R3** — The disk space of removed files is given back.
-- **R4** — Limits, counts and order survive a restart.
-- **R5** — With a file server set up, MARP stores tiles there and none on its own disk. Without
-  one, MARP keeps them itself, as before.
-- **R6** — Maps keep working while the file server is down.
-- **R7** — MARP's admin page has a File storage section: the file server's state and free space,
-  and the tile limit.
-- **R9** — With a public address set for the file server, MARP points browsers at it instead of
-  passing tiles on. The map addresses do not change.
-- **R8** — Tiles already kept can be copied over, and each copy is checked.
+- **R1** — A kind of file is either kept for good, or may have a size limit. Never both. Files
+  kept for good stay that way, even through a mistaken setting.
+- **R2** — Several kinds can share one limit, as thumbnails and full frames do in MARP: listed kind
+  first or oldest first, and least recently viewed first within each.
+- **R3** — MARP can ask which files were removed to stay within a limit, and is told when that
+  record has a gap.
+- **R4** — A limit holds however fast files arrive.
+- **R5** — MARP can check for, or delete, thousands of files in one request.
+- **R6** — A large upload carries on after a broken connection or a restart of either side. Nobody
+  can fetch it until it is whole and matches its sha256.
+- **R7** — Files kept for good get a second copy on another disk, as plain files. A disk that is
+  away holds nothing up. A lost server can be rebuilt from the copies.
+- **R8** — A file deleted or replaced by mistake can be put back for 30 days. A file that is merely
+  missing is never treated as deleted.
+- **R9** — It starts with the computer and again if it stops, on Windows and Linux.
+- **R10** — It serves its own API reference and developer documentation, drawn from the code, as
+  MARP does.
 
 ## Open assumptions
 
-- [x] **A1 · behavioural · blocking** — answered 2026-12-29: tiles go round-robin, the oldest
-  stored first, to the limit MARP already has a setting for.
-- [x] **A2 · product/UI · blocking** — answered 2026-12-29: file server settings go in a file
-  storage section on MARP's admin page.
-- [x] **A3 · architectural · blocking** — answered 2026-12-29: browsers go on asking MARP, and MARP
-  passes the file on. Sending straight from the file server must also be available, for when it
-  has its own port and certificate.
+- [x] **A1 · scientific or data-meaning · blocking** — answered 2026-12-29: only files that can be
+  rebuilt are removed for space (map tiles, thumbnails, full frames). Raw ROV files are kept.
+- [x] **A2 · cross-repository · blocking** — answered 2026-12-29: MARP itself is not changed until
+  the file server is developed.
+- [ ] **A3 · behavioural · non-blocking** — every kind kept for good gets a second copy unless MARP says otherwise.
+  Datasets are large, so MARP may want theirs off.
+- [ ] **A4 · behavioural · non-blocking** — copies of deleted files are kept 30 days, and an unfinished upload 7.
 
 ## Status
 

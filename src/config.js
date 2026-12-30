@@ -5,7 +5,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
 
@@ -32,11 +32,17 @@ export function readConfig(env = process.env) {
   // The key and everybody's sign-in would cross the network in the open.
   if (!LOOPBACK.has(host) && !cert) problems.push('Listening beyond this computer needs a certificate: set MARP_FILES_TLS_CERT and MARP_FILES_TLS_KEY.');
 
+  const dataDir = resolve(env.MARP_FILES_DATA || './data');
+  const copyDir = env.MARP_FILES_COPY_DIR ? resolve(env.MARP_FILES_COPY_DIR) : null;
+  const inside = (a, b) => !relative(b, a).startsWith('..') && !isAbsolute(relative(b, a));
+  if (copyDir && (inside(copyDir, dataDir) || inside(dataDir, copyDir))) problems.push('MARP_FILES_COPY_DIR and MARP_FILES_DATA must not be inside one another. The copies belong on another disk.');
+
   const config = {
     host,
     port: number('MARP_FILES_PORT', 3100, 1, 65535),
     tls: cert ? { cert, key: certKey } : null,
-    dataDir: resolve(env.MARP_FILES_DATA || './data'),
+    dataDir,
+    copyDir,
     key,
     marpUrl,
     allowUntrustedCert: env.MARP_ALLOW_UNTRUSTED_CERT === 'yes',

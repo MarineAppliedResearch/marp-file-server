@@ -51,7 +51,7 @@ export function askMarp({ marpUrl, allowUntrustedCert }) {
  * @param {object} options
  * @param {string} options.key the key shared with MARP.
  * @param {(credentials: object) => Promise<object|null>} options.ask see `askMarp`.
- * @returns {(headers: object) => Promise<null|{is: 'marp'|'worker'|'person'|'service'}>}
+ * @returns {(headers: object) => Promise<null|{is: 'marp'|'worker'|'person'|'service', id?: *}>}
  */
 export function createAuth({ key, ask, now = Date.now }) {
   const wanted = digest(key);
@@ -75,7 +75,7 @@ export function createAuth({ key, ask, now = Date.now }) {
     const answer = ask(credentials).then((principal) => {
       if (!principal) return null;
       if (principal.type === 'user') return { is: 'person' };
-      return { is: principal.permissions?.includes(WORKER_PERMISSION) ? 'worker' : 'service' };
+      return { is: principal.permissions?.includes(WORKER_PERMISSION) ? 'worker' : 'service', id: principal.id };
     });
     if (remembered.size >= MOST_REMEMBERED) {
       for (const [other, entry] of remembered) if (entry.until <= now()) remembered.delete(other);

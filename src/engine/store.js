@@ -181,6 +181,18 @@ export class Store {
     await this.#send('DELETE', `${bucket(kind)}/${path}`, {}, [200, 204, 404]);
   }
 
+  /**
+   * Deletes up to 1000 files in one request, which is many times quicker than one by one.
+   *
+   * @returns {Promise<Set<string>>} the paths that could not be deleted.
+   */
+  async removeMany(kind, paths) {
+    const xml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const body = Buffer.from(`<Delete><Quiet>true</Quiet>${paths.map((p) => `<Object><Key>${xml(p)}</Key></Object>`).join('')}</Delete>`);
+    const { text } = await this.#send('POST', bucket(kind), { query: { delete: '' }, body, headers: { 'content-type': 'application/xml', 'content-md5': createHash('md5').update(body).digest('base64') } });
+    return new Set([...text.matchAll(/<Error>([\s\S]*?)<\/Error>/g)].map(([, item]) => xmlText(/<Key>(.*?)<\/Key>/.exec(item)?.[1] || '')));
+  }
+
   async list(kind, { after = '', prefix = '', limit = 1000 } = {}) {
     const { text } = await this.#send('GET', bucket(kind), {
       query: { 'list-type': 2, 'max-keys': limit, 'encoding-type': 'url', ...(after ? { 'start-after': after } : {}), ...(prefix ? { prefix } : {}) },

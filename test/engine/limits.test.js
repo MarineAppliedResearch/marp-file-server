@@ -17,10 +17,15 @@ describe('limits', { concurrency: true }, () => {
 test('a full kind loses its oldest files, and the disk space comes back', async () => {
   const s = await runServer({ engineTuning: { reclaimSeconds: 3 } });
   try {
-    const limit = (maxBytes) => s.call('marp', 'PUT', '/v1/kinds/map-tiles', { body: JSON.stringify({ workersMayWrite: false, maxBytes }) }).then((r) => r.json());
+    const limit = (maxBytes) => s.call('marp', 'PUT', '/v1/kinds/map-tiles', { body: JSON.stringify({ workersMayWrite: false, keep: false, maxBytes }) }).then((r) => r.json());
     await limit(null);
     await s.call('marp', 'PUT', '/v1/kinds/pictures', { body: '{"workersMayWrite":false}' });
     await s.call('marp', 'PUT', '/v1/files/pictures/kept', { body: 'kept' });
+    for (const wanted of [{ maxBytes: 1 }, { keep: false }, { keep: false, maxBytes: 1 }]) {
+      const refused = await s.call('marp', 'PUT', '/v1/kinds/pictures', { body: JSON.stringify({ workersMayWrite: false, ...wanted }) });
+      assert.deepEqual([refused.status, (await refused.json()).error.code], [409, 'KEPT_FOR_GOOD']);
+    }
+    assert.deepEqual((({ keep, maxBytes, files }) => ({ keep, maxBytes, files }))(await kindOf(s, 'pictures')), { keep: true, maxBytes: null, files: 1 });
     for (let i = 10; i < 30; i += 1) await s.call('marp', 'PUT', `/v1/files/map-tiles/${i}`, { body: randomBytes(4 * MB) });
     assert.deepEqual((({ files, bytes }) => ({ files, bytes }))(await kindOf(s, 'map-tiles')), { files: 20, bytes: 80 * MB });
 
