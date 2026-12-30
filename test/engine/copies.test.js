@@ -8,6 +8,9 @@ import { run } from '../../scripts/copies.js';
 import { start } from '../../src/main.js';
 import { fakeMarp, KEY, newFolder, removeFolder, testConfig } from '../support/run.js';
 
+/** Null while a new version is taking the place of the old one. */
+const textOf = (path) => { try { return readFileSync(path, 'utf8'); } catch { return null; } };
+
 async function running(work) {
   const marp = await fakeMarp();
   const folders = [newFolder(), newFolder()];
@@ -60,11 +63,11 @@ test('a file deleted or replaced by mistake can be put back', () => running(asyn
   await at.call('PUT', '/v1/files/raw-files/a', 'first');
   await at.copied(1);
   await at.call('PUT', '/v1/files/raw-files/a', 'second');
-  await at.until('the new version to be copied', () => readFileSync(join(at.copies, 'raw-files/a'), 'utf8') === 'second');
+  await at.until('the new version to be copied', () => textOf(join(at.copies, 'raw-files/a')) === 'second');
   await at.copied(1);
   await at.tool('restore-deleted', 'raw-files', 'a');
   assert.equal(await (await at.call('GET', '/v1/files/raw-files/a')).text(), 'first');
-  await at.until('the copy to follow', () => readFileSync(join(at.copies, 'raw-files/a'), 'utf8') === 'first');
+  await at.until('the copy to follow', () => textOf(join(at.copies, 'raw-files/a')) === 'first');
   await at.copied(1);
   assert.equal((await at.call('DELETE', '/v1/files/raw-files/a')).status, 204);
   await at.copied(0);
