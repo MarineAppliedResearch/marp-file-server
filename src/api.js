@@ -91,7 +91,7 @@ const Upload = object({
   error: object({ code: text('Why it failed.'), message: text('The same in words.') }),
 });
 const Status = object({
-  id: text('This server\'s own id, made once and kept with its files.'), version: text('The file server\'s version.'), startedAt: text('When it started.', { format: 'date-time' }),
+  id: text('This server\'s own id, made once and kept with its files.'), area: text('Your own id here. Send it as `?marp=` with a person\'s or a worker\'s request.'), manages: flag('You manage this server.'), version: text('The file server\'s version.'), startedAt: text('When it started.', { format: 'date-time' }),
   storage: object({ state: text('The storage engine.', { enum: ['starting', 'running', 'restarting', 'stopped'] }), restarts: count('How often it has had to be started again.') }),
   disk: object({ totalBytes: count('The disk the files are on.'), freeBytes: count('Free on it.'), keepFreeBytes: count('New files are refused below this.') }),
   secondCopy: object({
@@ -100,6 +100,12 @@ const Status = object({
     waiting: count('Files still to copy.'), missing: count('Copies whose file is no longer on this server, though MARP never deleted it. Anything but 0 needs looking at.'),
     damaged: list({ type: 'string' }, 'Files on this server that no longer match their sha256.'), lastCopiedAt: orNull(text('When.', { format: 'date-time' })), deletedKeptDays: count('How long the copy of a deleted or replaced file is kept.'),
   }),
+});
+
+const Marp = object({
+  id: text('Its id on this server. Send it as `?marp=` with a person\'s or a worker\'s request.'), address: text('Where it is.'), name: orNull(text('What it calls itself.')),
+  manages: flag('It manages this file server.'), phoneHome: flag('This server phones it.'), files: count('Files it has here.'), bytes: count('Space they use.'),
+  home: object({ state: text('How the last call went.'), reason: orNull(text('Why it failed.')), at: orNull(text('The last time it answered.', { format: 'date-time' })) }),
 });
 
 const about = {
@@ -111,7 +117,7 @@ const about = {
 
 /**
  * The table. Each entry has a `method` and `path`, `who` may use it (`anyone`, `signedIn`,
- * `marp` or `writer`), what the documentation says, and `run`, which answers it.
+ * `marp`, `writer` or `manager`), what the documentation says, and `run`, which answers it.
  *
  * @param {object} parts
  * @param {import('./engine/store.js').Store} parts.store
@@ -121,11 +127,13 @@ const about = {
  * @param {import('./uploads.js').Uploads} parts.uploads
  * @param {import('./removals.js').Removals} parts.removals
  * @param {import('./copies.js').Copies} parts.copies
+ * @param {import('./areas.js').Areas} parts.areas every MARP this server works for.
+ * @param {object} parts.area the one these entries are for.
  * @param {string} parts.id
  * @param {string} parts.dataDir
  * @param {number} parts.minFreeBytes
  */
-export function api({ store, files, kinds, usage, uploads, removals, copies, engine, id, dataDir, minFreeBytes, version, startedAt, say = console.error }) {
+export function api({ store, files, kinds, usage, uploads, removals, copies, engine, id, dataDir, minFreeBytes, version, startedAt, areas, area, say = console.error }) {
   const disk = async () => {
     const s = await statfs(dataDir);
     return { totalBytes: s.blocks * s.bsize, freeBytes: s.bavail * s.bsize };
@@ -337,12 +345,49 @@ export function api({ store, files, kinds, usage, uploads, removals, copies, eng
       },
     },
 
+    // ---- The MARPs it works for
+    {
+      method: 'GET', path: '/v1/marps', who: 'marp', tag: 'MARPs',
+      summary: 'List the MARPs this server works for', description: 'The MARP that manages this server sees all of them. Any other sees only itself.',
+      replies: { 200: { description: 'The MARPs.', schema: object({ marps: list(Marp) }) } },
+      async run({ who }) { return { marps: who.manages ? areas.list() : [areas.describe(area)] }; },
+    },
+    {
+      method: 'POST', path: '/v1/marps', who: 'manager', tag: 'MARPs',
+      summary: 'Work for another MARP', description: 'It gets an area of its own, and is phoned at once. An administrator there decides whether to use this server.',
+      body: { schema: object({ url: text('Its address and port.', { example: 'https://192.0.2.10:3000' }), phoneHome: flag('Phone it. If not, that MARP cannot learn of this server.') }, ['url']) },
+      replies: { 201: { description: 'It is there.', schema: Marp }, 400: { description: 'Not an address.' }, 409: { description: 'It is there already.' } },
+      async run({ req }) {
+        const { url, phoneHome = true } = await readJson(req);
+        if (typeof phoneHome !== 'boolean') throw refuse(400, 'BAD_MARP', 'phoneHome is true or false.');
+        return { status: 201, body: await areas.add({ url, phoneHome }) };
+      },
+    },
+    {
+      method: 'PUT', path: '/v1/marps/{id}', who: 'marp', tag: 'MARPs',
+      summary: 'Change how a MARP is phoned', description: 'Anything left out stays as it is. The MARP that manages this server may change any of them, and another only whether it is phoned itself.', params: [{ ...about.id, description: 'The MARP\'s id here.' }],
+      body: { schema: object({ phoneHome: flag('Phone it every few seconds.'), url: text('Where it has moved to. It keeps its files.'), trustAgain: flag('Its certificate was changed on purpose: remember the new one.') }) },
+      replies: { 200: { description: 'As it is now.', schema: Marp }, 404: { description: 'This server does not work for it.' } },
+      async run({ id: marp, req, who }) {
+        const wanted = await readJson(req);
+        if (!who.manages && (marp !== area.record.id || wanted.url !== undefined || wanted.trustAgain !== undefined)) throw refuse(403, 'NOT_ALLOWED', 'Only the MARP that manages this file server may do that.');
+        for (const name of ['phoneHome', 'trustAgain']) if (wanted[name] !== undefined && typeof wanted[name] !== 'boolean') throw refuse(400, 'BAD_MARP', `${name} is true or false.`);
+        return areas.change(marp, wanted);
+      },
+    },
+    {
+      method: 'DELETE', path: '/v1/marps/{id}', who: 'manager', tag: 'MARPs',
+      summary: 'Stop working for a MARP', description: 'Refused while it has files here.', params: [{ ...about.id, description: 'The MARP\'s id here.' }],
+      replies: { 204: { description: 'It is gone.' }, 404: { description: 'This server does not work for it.' }, 409: { description: 'It has files here, or it manages this server.' } },
+      async run({ id: marp }) { await areas.remove(marp); },
+    },
+
     // ---- The server
     {
       method: 'GET', path: '/v1/status', who: 'marp', tag: 'The server',
       summary: 'How the file server is', description: 'Its disk, its storage engine, and its second copies.',
       replies: { 200: { description: 'How it is.', schema: Status } },
-      async run() { return { id, version, startedAt, storage: { state: engine.state, restarts: engine.restarts }, disk: { ...await disk(), keepFreeBytes: minFreeBytes }, secondCopy: await copies.status() }; },
+      async run({ who }) { return { id, area: area.record.id, manages: Boolean(who.manages), version, startedAt, storage: { state: engine.state, restarts: engine.restarts }, disk: { ...await disk(), keepFreeBytes: minFreeBytes }, secondCopy: await copies.status() }; },
     },
     {
       method: 'GET', path: '/healthz', who: 'anyone', tag: 'The server',

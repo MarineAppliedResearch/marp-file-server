@@ -24,8 +24,8 @@ export const TAKE_FROM = ['listed-order', 'oldest-of-all'];
 
 const read = (path) => new Map(existsSync(path) ? Object.entries(JSON.parse(readFileSync(path, 'utf8'))) : []);
 /** Written beside and swapped in, so a crash cannot leave half a file. */
-export function writeWhole(path, value) {
-  writeFileSync(`${path}.new`, JSON.stringify(value, null, 2));
+export function writeWhole(path, value, options = {}) {
+  writeFileSync(`${path}.new`, JSON.stringify(value, null, 2), options);
   renameSync(`${path}.new`, path);
 }
 

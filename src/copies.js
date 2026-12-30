@@ -55,11 +55,12 @@ export function readList(text) {
 export class Copies {
   /**
    * @param {object} options
-   * @param {string|null} options.dir the folder, which must exist already. Null turns this off.
+   * @param {string|null} options.dir the folder. Null turns this off.
+   * @param {string|null} options.root the folder that must exist already, when `dir` is inside it.
    * @param {string} options.serverId so that two servers never share a folder.
    */
-  constructor({ dir, dataDir, configDir, serverId, store, kinds, retryMs = 60_000, keepDeletedDays = 30, say = console.error }) {
-    Object.assign(this, { dir, dataDir, serverId, store, kinds, retryMs, keepDeletedDays, say });
+  constructor({ dir, root = dir, dataDir, configDir, serverId, store, kinds, retryMs = 60_000, keepDeletedDays = 30, say = console.error }) {
+    Object.assign(this, { dir, root, dataDir, serverId, store, kinds, retryMs, keepDeletedDays, say });
     this.state = dir ? 'starting' : 'off';
     this.reason = null;
     this.sameDisk = null;
@@ -93,7 +94,8 @@ export class Copies {
 
   async #open() {
     // Never made here: when a disk is unplugged, its folder must not reappear on this one.
-    if (!await there(this.dir)) throw new Error(`there is no folder at ${this.dir}`);
+    if (!await there(this.root)) throw new Error(`there is no folder at ${this.root}`);
+    await mkdir(this.dir, { recursive: true });
     const marker = join(this.dir, MARKER);
     if (await there(marker)) {
       const { server } = JSON.parse(await readFile(marker, 'utf8'));

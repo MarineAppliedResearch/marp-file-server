@@ -13,6 +13,7 @@
     "test:service": "node --test \"test/service/*.test.js\"",
     "speed": "node scripts/speed.js",
     "copies": "node scripts/copies.js",
+    "marps": "node scripts/marps.js",
     "service": "node scripts/service.js"
   },
   "repository": { "type": "git", "url": "git+https://github.com/MarineAppliedResearch/marp-file-server.git" },
