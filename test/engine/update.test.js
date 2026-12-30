@@ -54,6 +54,9 @@ describe('a newer version from MARP', { concurrency: true }, () => {
     assert.ok(marp.heartbeats.some((h) => h.update_state === 'restarting'), 'MARP is told before it goes');
     assert.equal(choose({ root, dataDir }).commit, COMMIT);
     assert.equal(choose({ root, dataDir }).trying, false);
+    // From stopping to being ready again. The engine was made ready before that.
+    const log = readFileSync(join(dataDir, 'server.log'), 'utf8');
+    assert.doesNotMatch(log.slice(log.indexOf('Changing to version')), /Unpacking/);
     assert.equal(readdirSync(join(dataDir, 'programs', COMMIT, 'vendor', 'seaweedfs')).filter((n) => n.startsWith('weed-')).length, 1, 'the engine for other systems is not fetched');
   }, { program: newer() }));
 
