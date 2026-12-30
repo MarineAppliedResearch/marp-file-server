@@ -24,14 +24,19 @@ test('it starts as a service, comes back after being killed, and can be removed'
   writeFileSync('.env', `MARP_URL=http://127.0.0.1:9\nMARP_FILES_KEY=${'k'.repeat(40)}\nMARP_FILES_MIN_FREE_GB=1\n`);
   service('install');
   await until('it to start', true);
-  const { server } = JSON.parse(readFileSync('data/running.json', 'utf8'));
-  process.kill(server, 'SIGKILL');
-  await until('it to be gone', false, 20);
-  await until('it to come back', true);
-  assert.notEqual(JSON.parse(readFileSync('data/running.json', 'utf8')).server, server);
+  // The file server itself, and then what looks after it.
+  const running = () => { try { return JSON.parse(readFileSync('data/running.json', 'utf8')).server; } catch { return null; } };
+  const { pid } = JSON.parse(readFileSync('data/keeper.json', 'utf8'));
+  for (const kill of [running(), pid]) {
+    const before = running();
+    process.kill(kill, 'SIGKILL');
+    for (const end = Date.now() + 200_000; !running() || running() === before; await sleep(500)) assert.ok(Date.now() < end, 'a new one never started');
+    await until('it to come back', true);
+  }
   service('status');
   service('remove');
   await until('it to stop', false, 60);
+  assert.match(readFileSync('data/server.log', 'utf8').trim().split('\n').at(-1), /Stopping/, 'it was cut off');
   await sleep(70_000);
   assert.equal(await up(), false); // and it stays stopped
 });
