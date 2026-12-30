@@ -17,20 +17,21 @@ export function readConfig(env = process.env) {
     return value;
   };
 
+  // With neither, MARPs are added while it runs: npm run marps -- add https://...
   let marpUrl = null;
-  try { marpUrl = new URL(env.MARP_URL); } catch { problems.push('MARP_URL must be the address of MARP, such as https://marp.example.org.'); }
+  if (env.MARP_URL) try { marpUrl = new URL(env.MARP_URL); } catch { problems.push('MARP_URL must be the address of MARP, such as https://marp.example.org.'); }
   if (marpUrl && !['http:', 'https:'].includes(marpUrl.protocol)) problems.push('MARP_URL must start with http:// or https://.');
 
-  const key = env.MARP_FILES_KEY || '';
-  if (key.length < 32) problems.push('MARP_FILES_KEY must be at least 32 characters.');
+  // Without one, it makes its own and hands it over when it joins.
+  const key = env.MARP_FILES_KEY || null;
+  if (key && key.length < 32) problems.push('MARP_FILES_KEY must be at least 32 characters.');
+  if (key && !env.MARP_URL) problems.push('MARP_FILES_KEY is set, so MARP_URL must say which MARP it is shared with.');
 
   const host = env.MARP_FILES_HOST || '127.0.0.1';
   const cert = env.MARP_FILES_TLS_CERT || null;
   const certKey = env.MARP_FILES_TLS_KEY || null;
   if (Boolean(cert) !== Boolean(certKey)) problems.push('Set both MARP_FILES_TLS_CERT and MARP_FILES_TLS_KEY, or neither.');
   for (const file of [cert, certKey]) if (file && !existsSync(file)) problems.push(`There is no file at ${file}.`);
-  // The key and everybody's sign-in would cross the network in the open.
-  if (!LOOPBACK.has(host) && !cert) problems.push('Listening beyond this computer needs a certificate: set MARP_FILES_TLS_CERT and MARP_FILES_TLS_KEY.');
 
   const dataDir = resolve(env.MARP_FILES_DATA || './data');
   const copyDir = env.MARP_FILES_COPY_DIR ? resolve(env.MARP_FILES_COPY_DIR) : null;
@@ -40,7 +41,10 @@ export function readConfig(env = process.env) {
   const config = {
     host,
     port: number('MARP_FILES_PORT', 3100, 1, 65535),
-    tls: cert ? { cert, key: certKey } : null,
+    // The key and everybody's sign-in must not cross a network in the open. 'own' is one it makes.
+    tls: cert ? { cert, key: certKey } : LOOPBACK.has(host) ? null : 'own',
+    name: env.MARP_FILES_NAME || null,
+    address: env.MARP_FILES_ADDRESS || (LOOPBACK.has(host) ? host : null),
     dataDir,
     copyDir,
     key,

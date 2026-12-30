@@ -1,8 +1,8 @@
 /**
  * Works out who is asking.
  *
- * There are no accounts here. MARP itself sends a key the two share; everybody else sends
- * what they already use with MARP, and MARP is asked whether it is good.
+ * There are no accounts here. A MARP sends the key the two share; everybody else sends what
+ * they already use with their MARP, and that MARP is asked whether it is good.
  *
  * @module auth
  */
@@ -10,6 +10,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
+import { trusting } from './trust.js';
 
 /** Signing out of MARP reaches here within this long. */
 export const REMEMBER_MS = 30_000;
@@ -23,12 +24,25 @@ const digest = (text) => createHash('sha256').update(text).digest();
 
 export class MarpUnreachable extends Error {}
 
-/** Asks MARP who a sign-in belongs to. Null when it belongs to nobody. */
-export function askMarp({ marpUrl, allowUntrustedCert }) {
-  const url = new URL('/api/v2/auth/principal', marpUrl);
-  const client = url.protocol === 'https:' ? https : http;
-  const agent = new client.Agent({ keepAlive: true, ...(allowUntrustedCert ? { rejectUnauthorized: false } : {}) });
+/**
+ * Asks a MARP who a sign-in belongs to. Null when it belongs to nobody.
+ *
+ * @param {() => {marpUrl: string, certificate?: string|null, allowUntrustedCert?: boolean}} where
+ *   read each time, because the certificate is learned after starting.
+ */
+export function askMarp(where) {
+  let made = null;
+  const connection = () => {
+    const { marpUrl, certificate = null, allowUntrustedCert = false } = where();
+    if (made?.marpUrl === marpUrl && made.certificate === certificate) return made;
+    made?.agent.destroy();
+    const url = new URL('/api/v2/auth/principal', marpUrl);
+    const client = url.protocol === 'https:' ? https : http;
+    made = { marpUrl, certificate, url, client, agent: new client.Agent({ keepAlive: true, ...trusting(certificate), ...(allowUntrustedCert ? { rejectUnauthorized: false } : {}) }) };
+    return made;
+  };
   return (credentials) => new Promise((done, failed) => {
+    const { url, client, agent } = connection();
     const unreachable = (why) => failed(new MarpUnreachable(`MARP could not be asked (${why}).`));
     const req = client.request(url, { agent, headers: { ...credentials, accept: 'application/json' }, timeout: 10_000 }, async (res) => {
       try {

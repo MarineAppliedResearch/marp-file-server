@@ -25,14 +25,21 @@ export class StoreError extends Error {
 
 const hmac = (key, text) => createHmac('sha256', key).update(text).digest();
 const encode = (text) => encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-const bucket = (kind) => `marp-${kind}`;
 const xmlText = (text) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 export class Store {
-  constructor({ port, accessKey, secretKey }) {
+  constructor({ port, accessKey, secretKey, agent = new http.Agent({ keepAlive: true, maxSockets: 256 }), prefix = 'marp-' }) {
     Object.assign(this, { port, accessKey, secretKey });
-    this.agent = new http.Agent({ keepAlive: true, maxSockets: 256 });
+    this.agent = agent;
+    this.prefix = prefix;
   }
+
+  /** The same storage, holding the files of one more MARP apart from everybody else's. */
+  forArea(area) {
+    return new Store({ port: this.port, accessKey: this.accessKey, secretKey: this.secretKey, agent: this.agent, prefix: `area-${area}-` });
+  }
+
+  #bucket(kind) { return `${this.prefix}${kind}`; }
 
   close() { this.agent.destroy(); }
 
@@ -84,7 +91,7 @@ export class Store {
     for (;;) {
       try {
         await this.ensureKind('system');
-        await this.#send('PUT', `${bucket('system')}/ready`, { body: Buffer.from('ready') });
+        await this.#send('PUT', `${this.#bucket('system')}/ready`, { body: Buffer.from('ready') });
         return;
       } catch (error) {
         if (signal?.aborted || Date.now() > end) throw error;
@@ -94,7 +101,7 @@ export class Store {
   }
 
   async ensureKind(kind) {
-    await this.#send('PUT', bucket(kind), {}, [200, 409]);
+    await this.#send('PUT', this.#bucket(kind), {}, [200, 409]);
   }
 
   /**
@@ -110,7 +117,7 @@ export class Store {
    * @returns {Promise<{size: number, sha256: string}>}
    */
   async put(kind, path, body, { size, sha256, type }) {
-    const target = `${bucket(kind)}/${path}`;
+    const target = `${this.#bucket(kind)}/${path}`;
     const hash = createHash('sha256');
     let seen = 0;
     const check = () => {
@@ -168,7 +175,7 @@ export class Store {
 
   /** Fetches a file, or part of one. The caller must read or destroy `stream`. */
   async get(kind, path, { method = 'GET', headers = {} } = {}) {
-    const res = await this.#request(method, `${bucket(kind)}/${path}`, { headers });
+    const res = await this.#request(method, `${this.#bucket(kind)}/${path}`, { headers });
     if (![200, 206, 304, 416].includes(res.statusCode)) {
       res.resume();
       if (res.statusCode === 404) throw new StoreError(404, 'NOT_FOUND', 'There is no such file.');
@@ -178,7 +185,7 @@ export class Store {
   }
 
   async remove(kind, path) {
-    await this.#send('DELETE', `${bucket(kind)}/${path}`, {}, [200, 204, 404]);
+    await this.#send('DELETE', `${this.#bucket(kind)}/${path}`, {}, [200, 204, 404]);
   }
 
   /**
@@ -189,12 +196,12 @@ export class Store {
   async removeMany(kind, paths) {
     const xml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const body = Buffer.from(`<Delete><Quiet>true</Quiet>${paths.map((p) => `<Object><Key>${xml(p)}</Key></Object>`).join('')}</Delete>`);
-    const { text } = await this.#send('POST', bucket(kind), { query: { delete: '' }, body, headers: { 'content-type': 'application/xml', 'content-md5': createHash('md5').update(body).digest('base64') } });
+    const { text } = await this.#send('POST', this.#bucket(kind), { query: { delete: '' }, body, headers: { 'content-type': 'application/xml', 'content-md5': createHash('md5').update(body).digest('base64') } });
     return new Set([...text.matchAll(/<Error>([\s\S]*?)<\/Error>/g)].map(([, item]) => xmlText(/<Key>(.*?)<\/Key>/.exec(item)?.[1] || '')));
   }
 
   async list(kind, { after = '', prefix = '', limit = 1000 } = {}) {
-    const { text } = await this.#send('GET', bucket(kind), {
+    const { text } = await this.#send('GET', this.#bucket(kind), {
       query: { 'list-type': 2, 'max-keys': limit, 'encoding-type': 'url', ...(after ? { 'start-after': after } : {}), ...(prefix ? { prefix } : {}) },
     });
     const files = [...text.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(([, item]) => ({

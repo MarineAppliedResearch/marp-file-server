@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { MarpUnreachable } from '../../src/auth.js';
+import { api } from '../../src/api.js';
 import { createFileServer } from '../../src/server.js';
 
 /** The API over a pretend store, for refusals that are awkward to cause for real. */
-async function serve(parts, run) {
+async function serve(given, run) {
   const stored = [];
   const usage = { mostBytes: () => Infinity, viewed: () => {} };
-  const server = createFileServer({
+  const all = {
     files: { put: async (kind, path, body, about) => { for await (const _ of body); stored.push(path); return { size: about.size, sha256: 'x' }; } },
     store: {
       get: async () => ({ status: 200, headers: { 'content-type': 'text/html', 'x-secret': 'internal' }, sha256: 'abc', stream: Readable.from(['<script>']) }),
@@ -17,8 +18,11 @@ async function serve(parts, run) {
     kinds: { get: () => ({ workersMayWrite: false }) },
     usage,
     engine: { state: 'running', restarts: 0 },
-    whoIs: async () => ({ is: 'marp' }), dataDir: tmpdir(), minFreeBytes: 0, version: '0', say: () => {}, ...parts,
-  });
+    whoIs: async () => ({ is: 'marp' }), dataDir: tmpdir(), minFreeBytes: 0, version: '0', say: () => {}, ...given,
+  };
+  const area = { ...all, record: { id: 'first' }, routes: api(all) };
+  const areas = { manager: area, whose: () => ({ area }) };
+  const server = createFileServer({ areas, parts: { engine: all.engine }, version: '0', say: () => {} });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   try { await run(`http://127.0.0.1:${server.address().port}`, stored); } finally { server.closeAllConnections(); server.close(); }
 }

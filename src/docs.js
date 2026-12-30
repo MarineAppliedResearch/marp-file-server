@@ -20,13 +20,15 @@ const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;
 const WHO = {
   anyone: 'Anyone.',
   signedIn: 'Anybody signed in to MARP, GPU workers, and MARP itself.',
-  marp: 'Only MARP itself, with its key.',
+  marp: 'Only a MARP itself, with its key.',
+  manager: 'Only the MARP that manages this file server: the first it worked for.',
   writer: 'MARP itself, and GPU workers for the kinds that allow it.',
 };
 const TAGS = {
   Files: 'Storing and fetching. Files are grouped into kinds, such as `map-tiles`, that MARP sets up.',
   Uploads: 'Sending a large file in as many goes as it takes.',
   'Kinds and limits': 'What is kept for good, what has a size limit, and what has been removed to stay within one.',
+  MARPs: 'One file server can work for several MARPs. Each has an area of its own, and none can see another\'s files. It phones each of them to say how it is.',
   'The server': 'How it is doing.',
 };
 
@@ -47,7 +49,7 @@ export function openApi(routes, version) {
         ...(route.who === 'anyone' ? {} : { 401: { description: 'Not signed in to MARP.' } }),
         default: { description: 'Refused, with the reason.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Refusal' } } } },
       },
-      security: route.who === 'anyone' ? [] : route.who === 'marp' ? [{ marpKey: [] }] : [{ marpKey: [] }, { marpSignIn: [] }, { marpToken: [] }],
+      security: route.who === 'anyone' ? [] : ['marp', 'manager'].includes(route.who) ? [{ marpKey: [] }] : [{ marpKey: [] }, { marpSignIn: [] }, { marpToken: [] }],
     });
     paths[route.path] ??= {};
     paths[route.path][route.method.toLowerCase()] = operation(route.method);
@@ -55,7 +57,7 @@ export function openApi(routes, version) {
   }
   return {
     openapi: '3.0.3',
-    info: { title: 'MARP File Server', version, description: 'Stores MARP\'s files on their own server, controlled by MARP.\n\nSigning in to MARP is signing in here. There are no separate accounts, and links do not expire. A refusal always has the form `{"error": {"code", "message"}}`.', license: { name: 'Apache 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' } },
+    info: { title: 'MARP File Server', version, description: 'Stores MARP\'s files on their own server, controlled by MARP.\n\nSigning in to MARP is signing in here. There are no separate accounts, and links do not expire. When this server works for several MARPs, a person or a GPU worker adds `?marp=` and the id of theirs. A refusal always has the form `{"error": {"code", "message"}}`.', license: { name: 'Apache 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' } },
     servers: [{ url: '/', description: 'This server' }],
     tags: Object.entries(TAGS).map(([name, description]) => ({ name, description })),
     paths,

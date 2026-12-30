@@ -7,6 +7,8 @@
  *   npm run copies -- restore-deleted kind path      puts back the last deleted or replaced one
  *   npm run copies -- adopt                          gives the folder to this server, after a rebuild
  *
+ * For a MARP other than the first, add `--marp <id>`: `npm run marps` lists them.
+ *
  * The file server must be running for all but `check` and `deleted`. A file it has is never
  * replaced, except by `restore-deleted`, which names one.
  */
@@ -23,11 +25,12 @@ import { readConfig } from '../src/config.js';
 const env = fileURLToPath(new URL('../.env', import.meta.url));
 
 /** One request to the file server. */
-function ask({ host, port, tls, key }, method, path, { body = null, headers = {} } = {}) {
+function ask({ host, port, tls, dataDir, marp }, method, path, { body = null, headers = {} } = {}) {
   const client = tls ? https : http;
+  const { key } = JSON.parse(readFileSync(join(dataDir, 'config', 'local-key.json'), 'utf8'));
   return new Promise((done, failed) => {
     // The key is only ever sent to this computer, so its certificate's name does not matter.
-    const req = client.request({ host: ['0.0.0.0', '::'].includes(host) ? '127.0.0.1' : host, port, method, path: `/v1${path}`, rejectUnauthorized: false, headers: { 'x-marp-files-key': key, ...headers } }, async (res) => {
+    const req = client.request({ host: ['0.0.0.0', '::'].includes(host) ? '127.0.0.1' : host, port, method, path: `/v1${path}${marp ? `?marp=${marp}` : ''}`, rejectUnauthorized: false, headers: { 'x-marp-files-key': key, ...headers } }, async (res) => {
       const chunks = [];
       for await (const chunk of res) chunks.push(chunk);
       const text = Buffer.concat(chunks).toString();
@@ -47,7 +50,7 @@ async function each(list, work, atOnce = 8) {
 }
 
 export async function run(config, [command, kind, path], say = console.log) {
-  const dir = config.copyDir;
+  const dir = config.copyDir && config.marp ? join(config.copyDir, '_marps', config.marp) : config.copyDir;
   if (!dir) throw new Error('MARP_FILES_COPY_DIR is not set, so there are no second copies.');
   if (!existsSync(join(dir, LIST))) throw new Error(`There are no copies in ${dir}.`);
   const { copies, deleted } = readList(readFileSync(join(dir, LIST), 'utf8'));
@@ -101,7 +104,7 @@ export async function run(config, [command, kind, path], say = console.log) {
   if (command === 'adopt') {
     const { id } = await ask(config, 'GET', '/status');
     const marker = JSON.parse(readFileSync(join(dir, MARKER), 'utf8'));
-    writeFileSync(join(dir, MARKER), JSON.stringify({ ...marker, server: id }, null, 2));
+    writeFileSync(join(dir, MARKER), JSON.stringify({ ...marker, server: config.marp ? `${id} ${config.marp}` : id }, null, 2));
     say('This server uses that folder now. Copying carries on within a minute.');
     return { adopted: true };
   }
@@ -111,7 +114,10 @@ export async function run(config, [command, kind, path], say = console.log) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     if (existsSync(env)) process.loadEnvFile(env);
-    const { bad, failed } = await run(readConfig(), process.argv.slice(2));
+    const words = process.argv.slice(2);
+    const at = words.indexOf('--marp');
+    const [, marp = null] = at < 0 ? [] : words.splice(at, 2);
+    const { bad, failed } = await run({ ...readConfig(), marp }, words);
     if (bad || failed) process.exitCode = 1;
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

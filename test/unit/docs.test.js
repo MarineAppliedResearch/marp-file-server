@@ -22,7 +22,7 @@ test('every address is described in full', () => {
   for (const r of routes) {
     const name = `${r.method} ${r.path}`;
     assert.ok(r.summary && r.description && r.tag && r.replies && r.run, name);
-    assert.ok(['anyone', 'signedIn', 'marp', 'writer'].includes(r.who), name);
+    assert.ok(['anyone', 'signedIn', 'marp', 'writer', 'manager'].includes(r.who), name);
     const inPath = [...r.path.matchAll(/\{(\w+)\}/g)].map(([, p]) => p);
     assert.deepEqual((r.params || []).filter((p) => p.in === 'path').map((p) => p.name), inPath, name);
   }

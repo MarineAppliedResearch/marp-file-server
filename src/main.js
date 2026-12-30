@@ -2,22 +2,18 @@
 
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { askMarp, createAuth } from './auth.js';
+import { Areas } from './areas.js';
+import { ownCertificate } from './certificate.js';
 import { readConfig } from './config.js';
-import { Copies } from './copies.js';
 import { Engine } from './engine/process.js';
-import { installedProgram } from './engine/release.js';
+import { engineProgram } from './engine/release.js';
 import { Store } from './engine/store.js';
-import { Files } from './files.js';
-import { Kinds, writeWhole } from './kinds.js';
+import { Home } from './home.js';
+import { writeWhole } from './kinds.js';
 import { Log } from './log.js';
-import { Removals } from './removals.js';
 import { createFileServer } from './server.js';
-import { Uploads } from './uploads.js';
-import { Usage } from './usage.js';
 
 const here = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
@@ -29,8 +25,7 @@ function serverId(configDir) {
 }
 
 export async function start(config, { say = console.log } = {}) {
-  const program = installedProgram(here('engine'));
-  if (!program) throw new Error('The storage engine is not installed. Run: npm run engine:install');
+  const program = await engineProgram(config.engineDir ?? here('engine'), say);
 
   let store;
   const engine = new Engine({
@@ -39,51 +34,44 @@ export async function start(config, { say = console.log } = {}) {
   });
   store = new Store({ port: engine.ports.s3, ...engine.secrets });
 
-  const kinds = new Kinds(engine.configDir);
   const { configDir } = engine;
   const id = serverId(configDir);
-  const removals = new Removals(join(configDir, 'removals.jsonl'));
-  const usage = new Usage({ store, kinds, removals, viewsFile: join(configDir, 'views.jsonl'), viewGapMs: config.viewGapMs, say });
-  const copies = new Copies({ dir: config.copyDir ?? null, dataDir: config.dataDir, configDir, serverId: id, store, kinds, retryMs: config.copyRetryMs, say });
-  const files = new Files({ store, usage, copies });
-  const uploads = new Uploads({
-    dir: join(config.dataDir, 'uploads'), files, minFreeBytes: config.minFreeBytes, say,
-    freeBytes: async () => { const s = await statfs(config.dataDir); return s.bavail * s.bsize; },
-  });
-  const server = createFileServer({
-    store, engine, kinds, usage, files, uploads, removals, copies, id, say,
-    whoIs: createAuth({ key: config.key, ask: askMarp(config) }),
-    dataDir: config.dataDir, minFreeBytes: config.minFreeBytes, tls: config.tls,
-    version: JSON.parse(readFileSync(here('package.json'), 'utf8')).version,
-  });
+  const { version } = JSON.parse(readFileSync(here('package.json'), 'utf8'));
+  const tls = config.tls === 'own' ? ownCertificate(configDir) : config.tls;
+  const parts = { engine, id, version, startedAt: new Date().toISOString() };
+  const areas = new Areas({ store, configDir, config, parts, say });
+  const server = createFileServer({ areas, parts, version, tls, say });
 
   let saving;
+  let home;
   const stop = async () => {
     clearInterval(saving);
+    home?.stop();
     server.closeAllConnections();
     if (server.listening) await new Promise((done) => server.close(done));
-    await uploads.close();
-    await usage.close();
-    await copies.stop();
-    await usage.saveViews();
+    await areas.close();
     store.close();
     await engine.stop();
-    await uploads.settled();
+    await areas.settled();
   };
   try {
     await engine.start();
-    await usage.load();
-    uploads.load();
-    copies.start();
-    saving = setInterval(() => usage.saveViews().catch((error) => say(`Could not save what was viewed: ${error.message}`)), 60_000);
+    await areas.start();
+    saving = setInterval(() => areas.saveViews().catch((error) => say(`Could not save what was viewed: ${error.message}`)), 60_000);
     await new Promise((done, failed) => { server.once('error', failed); server.listen(config.port, config.host, done); });
   } catch (error) {
     await stop();
     throw error;
   }
   const { address, port } = server.address();
-  say(`MARP File Server is ready at ${config.tls ? 'https' : 'http'}://${address}:${port}`);
-  return { server, engine, store, usage, uploads, copies, stop, port };
+  say(`MARP File Server is ready at ${tls ? 'https' : 'http'}://${address}:${port}`);
+  home = new Home({
+    areas, config, about: parts, everyMs: config.phoneEveryMs, say,
+    here: { port, secure: Boolean(tls), address: config.address ?? null, certificate: tls ? readFileSync(tls.cert, 'utf8') : null },
+  });
+  home.start();
+  const first = areas.manager;
+  return { server, engine, store, areas, home, usage: first?.usage, uploads: first?.uploads, copies: first?.copies, stop, port };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

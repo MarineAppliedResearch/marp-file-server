@@ -45,33 +45,39 @@ export function findRoute(routes, method, pathname) {
 }
 
 /**
- * @param {object} parts everything the API works on. See `api.js`.
- * @param {import('./kinds.js').Kinds} parts.kinds
- * @param {{state: string, restarts: number}} parts.engine
- * @param {(headers: object) => Promise<object|null>} parts.whoIs see `createAuth`.
- * @param {string} parts.version
- * @param {{cert: string, key: string}|null} [parts.tls]
+ * @param {object} options
+ * @param {import('./areas.js').Areas} options.areas the MARPs it works for, each with its own files.
+ * @param {object} options.parts what the API needs that is the same for all of them.
+ * @param {string} options.version
+ * @param {{cert: string, key: string}|null} [options.tls]
  */
-export function createFileServer({ kinds, whoIs, version, tls = null, say = console.error, ...parts }) {
-  const routes = api({ ...parts, kinds, version, startedAt: new Date().toISOString() });
-  const docs = docsPages(routes, version);
+export function createFileServer({ areas, parts, version, tls = null, say = console.error }) {
+  // The same table every area has. Here it finds the entry, and answers what needs no area.
+  const table = api({ ...parts, areas, version });
+  const docs = docsPages(table, version);
 
   const may = {
     anyone: async () => null,
-    async signedIn(req) {
-      const who = await whoIs(req.headers);
+    async signedIn(req, { area, local }) {
+      if (local) return { is: 'marp', manages: true };
+      const who = area && await area.whoIs(req.headers);
       if (!who) throw refuse(401, 'SIGN_IN_NEEDED', 'Sign in to MARP first.');
-      return who;
+      return who.is === 'marp' ? { ...who, manages: area === areas.manager } : who;
     },
-    async marp(req) {
-      const who = await may.signedIn(req);
+    async marp(req, whose) {
+      const who = await may.signedIn(req, whose);
       if (who.is !== 'marp') throw refuse(403, 'NOT_ALLOWED', 'Only MARP may do that.');
       return who;
     },
+    async manager(req, whose) {
+      const who = await may.marp(req, whose);
+      if (!who.manages) throw refuse(403, 'NOT_ALLOWED', 'Only the MARP that manages this file server may do that.');
+      return who;
+    },
     /** MARP, and GPU workers for the kinds that allow it. */
-    async writer(req, kind) {
-      const who = await may.signedIn(req);
-      if (who.is === 'marp' || (who.is === 'worker' && kinds.get(kind)?.workersMayWrite)) return who;
+    async writer(req, whose, kind) {
+      const who = await may.signedIn(req, whose);
+      if (who.is === 'marp' || (who.is === 'worker' && whose.area.kinds.get(kind)?.workersMayWrite)) return who;
       throw refuse(403, 'NOT_ALLOWED', 'You may not store or delete these files.');
     },
   };
@@ -79,11 +85,15 @@ export function createFileServer({ kinds, whoIs, version, tls = null, say = cons
   async function handle(req, res) {
     const url = new URL(req.url, 'http://file-server');
     if (req.method === 'GET' && await docs(url.pathname, res)) return;
-    const { route, values } = findRoute(routes, req.method, url.pathname);
-    const who = await may[route.who](req, values.kind);
-    if (values.kind !== undefined && !route.newKind && !kinds.get(values.kind)) throw refuse(404, 'NO_SUCH_KIND', 'MARP has not set up that kind of file.');
+    const { route: found, values } = findRoute(table, req.method, url.pathname);
+    const whose = areas.whose(req.headers, url.searchParams.get('marp'));
+    const { area } = whose;
+    const who = await may[found.who](req, whose, values.kind);
+    if (!area && !found.path.startsWith('/v1/marps') && found.who !== 'anyone') throw refuse(404, 'NO_MARP', 'This file server does not work for such a MARP.');
+    const route = area ? area.routes[table.indexOf(found)] : found;
+    if (values.kind !== undefined && !route.newKind && !area.kinds.get(values.kind)) throw refuse(404, 'NO_SUCH_KIND', 'MARP has not set up that kind of file.');
     if (values.path !== undefined) values.path = filePath(values.path);
-    const answer = await route.run({ ...values, req, res, who, query: url.searchParams, mayWrite: (kind) => may.writer(req, kind) });
+    const answer = await route.run({ ...values, req, res, who, query: url.searchParams, mayWrite: (kind) => may.writer(req, whose, kind) });
     if (!res.headersSent && !res.destroyed) reply(res, answer?.status ?? (answer === undefined ? 204 : 200), answer?.status ? answer.body : answer);
   }
 

@@ -50,7 +50,7 @@ MARP takes a survey from the dive video to the science. A biologist annotates th
 
 The [MARP umbrella repository](https://github.com/MarineAppliedResearch/MARP) sets up the whole platform and is the place to start if you are new to it.
 
-### What it will hold
+### What it holds
 
 | Files | Made by | Kept |
 | --- | --- | --- |
@@ -64,12 +64,14 @@ The [MARP umbrella repository](https://github.com/MarineAppliedResearch/MARP) se
 
 ### Where it is up to
 
-The server works, with size limits set from MARP. Map tiles are the first of MARP's own files to move here, and the rest follow one kind at a time. The plan and the reasons behind it are in [MARP#40](https://github.com/MarineAppliedResearch/MARP/issues/40).
+The server works, and MARP can keep all of the files above on it. The plan and the reasons behind it are in [MARP#40](https://github.com/MarineAppliedResearch/MARP/issues/40).
 
 ## What it does
 
-- **Holds MARP's files on their own server,** so the MARP API does not have to. It is built so that one MARP can use several.
+- **Holds MARP's files on their own server,** so the MARP API does not have to. One MARP can use several, for more room or to share the work.
 - **Runs on Windows and on Linux,** as the same program.
+- **Joins MARP by itself.** Give it MARP's address and it phones home. An administrator there decides whether to use it.
+- **Can work for several MARPs.** Each has an area of its own, and none can see another's files.
 - **Uses MARP's sign-in.** There are no separate accounts and no expiring links. Signing out of MARP reaches this server within 30 seconds.
 - **Checks every upload.** A file that arrives cut short is refused, and so is one that does not match the sha256 sent with it.
 - **Carries on after a broken connection.** A large upload picks up where it stopped, even after either side restarts.
@@ -79,25 +81,23 @@ The server works, with size limits set from MARP. Map tiles are the first of MAR
 
 ## Getting started
 
-Needs Node 22 or later. There is nothing to install with npm.
+Needs Node 22 or later, and nothing else. All of it is in this repository, the storage engine included, so nothing is downloaded and it can be set up with no internet. Expect about a second more the first time it starts, while the engine is unpacked.
 
 ```bash
-cp .env.example .env        # then fill in the three values it asks for
-npm run engine:install      # fetches the storage engine and checks it is genuine
+cp .env.example .env        # then fill in the two values it asks for
 npm start
 ```
 
-The three values are:
+The two values are:
 
 | Setting | What it is |
 | --- | --- |
 | `MARP_URL` | The address of your MARP |
-| `MARP_FILES_KEY` | A long random key that MARP and this server share |
 | `MARP_FILES_DATA` | The folder to keep the files in |
 
-`.env.example` explains the rest. In development this server runs on the same computer as MARP. In production it has its own, and then it needs a certificate; it will not listen on the network without one.
+`.env.example` explains the rest. When it starts, it joins that MARP and waits. On MARP's admin page, under **File storage**, choose **Use**.
 
-MARP must be a version that answers `GET /api/v2/auth/principal`, which is how this server asks who somebody is.
+In development this server runs on the same computer as MARP. On a computer of its own, set `MARP_FILES_HOST=0.0.0.0`. It then makes a certificate for itself, and MARP remembers it. Give it a real one when browsers are to fetch files from it directly.
 
 ## The API
 
@@ -116,7 +116,21 @@ What the API covers:
 - **Files:** store, fetch whole or in part, delete, list, and ask about or delete thousands at once.
 - **Uploads:** send a large file in as many goes as it takes, and carry on after a broken connection.
 - **Kinds and limits:** what is kept for good, what has a size limit, and which files were removed to stay within one.
+- **MARPs:** the ones this server works for, and which it phones.
 - **The server:** its disk, its storage engine and its second copies.
+
+## The MARPs it works for
+
+| Command | What it does |
+| --- | --- |
+| `npm run marps` | Lists them, and how the last call to each went |
+| `npm run marps -- add https://192.0.2.10:3000` | Works for one more. An administrator there then has to use it |
+| `npm run marps -- phone <id> on` or `off` | Whether it phones that MARP every few seconds |
+| `npm run marps -- moved <id> <address>` | The same MARP, at a new address |
+| `npm run marps -- trust <id>` | That MARP's certificate was changed on purpose |
+| `npm run marps -- remove <id>` | Stops working for it, once it has no files here |
+
+The first MARP it joined can do all of this from its admin page too. Each MARP's files, limits and second copies are its own.
 
 ## Second copies
 
@@ -148,4 +162,4 @@ To back up everything instead, copy the whole data folder with the server stoppe
 
 ## Built on
 
-The storage engine is [SeaweedFS](https://github.com/seaweedfs/seaweedfs), used unchanged under the Apache 2.0 licence. It runs hidden behind this server and cannot be reached from the network. See [NOTICE](NOTICE).
+The storage engine is [SeaweedFS](https://github.com/seaweedfs/seaweedfs), used unchanged under the Apache 2.0 licence. It comes with this repository, in `vendor/seaweedfs`, for Windows and for Linux. It runs hidden behind this server and cannot be reached from the network. See [NOTICE](NOTICE).
