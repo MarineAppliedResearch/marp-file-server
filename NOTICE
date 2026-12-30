@@ -15,8 +15,8 @@ THIRD-PARTY SOFTWARE
 SeaweedFS
 --------------------------------------------------------------------------------
 
-The storage engine. Downloaded as an unmodified release by `npm run engine:install`
-and run as a separate program.
+The storage engine. In vendor/seaweedfs, compressed but otherwise the unmodified
+release (vendor/seaweedfs/release.json says which), and run as a separate program.
 
 Copyright 2025 Chris Lu
 

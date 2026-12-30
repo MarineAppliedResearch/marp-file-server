@@ -404,7 +404,7 @@ src/files.js             storing and deleting one, with everything that has to k
 src/uploads.js           large uploads that carry on after a broken connection
 src/copies.js            the second copy of files kept for good, on another disk
 src/config.js            reads .env
-src/engine/release.js    which engine version, its fingerprints, and fetching it
+src/engine/release.js    unpacks the engine in vendor/seaweedfs, and checks it is the one that was tested
 src/engine/process.js    starts, watches and stops the engine
 src/engine/store.js      talks to the engine over S3
 ```
@@ -417,8 +417,11 @@ src/engine/store.js      talks to the engine over S3
   GPU workers speak this server's own API and never S3.
 - **A new address goes in `src/api.js` and nowhere else.** That is what puts it in `/api-docs`.
 - **Files are never taken as deleted because they are missing.** Second copies are for that day.
-- **Updating the engine** is a new version and new fingerprints in `src/engine/release.js`,
-  then the tests. Do not patch the engine.
+- **Nothing is downloaded, at setup or at run time.** What this server needs is in this
+  repository. The engine is too large for GitHub as it is, so it is kept packed.
+- **Updating the engine** is `npm run engine:pack`, with the programs from SeaweedFS's own release,
+  then the tests. Each version adds about 80 MB to the repository for good, so do it for a
+  reason. Do not patch the engine.
 - **No npm dependencies.** Node's own library covers what this needs. Ask before adding one.
 - **Windows and Linux both count.** CI runs the tests on both.
 - **This repository is public.** No survey names, machine paths, addresses or real files, in

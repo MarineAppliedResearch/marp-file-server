@@ -8,7 +8,7 @@ import { Areas } from './areas.js';
 import { ownCertificate } from './certificate.js';
 import { readConfig } from './config.js';
 import { Engine } from './engine/process.js';
-import { installedProgram } from './engine/release.js';
+import { engineProgram } from './engine/release.js';
 import { Store } from './engine/store.js';
 import { Home } from './home.js';
 import { writeWhole } from './kinds.js';
@@ -25,8 +25,7 @@ function serverId(configDir) {
 }
 
 export async function start(config, { say = console.log } = {}) {
-  const program = installedProgram(config.engineDir ?? here('engine'));
-  if (!program) throw new Error('The storage engine is not installed. Run: npm run engine:install');
+  const program = await engineProgram(config.engineDir ?? here('engine'), say);
 
   let store;
   const engine = new Engine({

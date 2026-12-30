@@ -81,11 +81,10 @@ The server works, and MARP can keep all of the files above on it. The plan and t
 
 ## Getting started
 
-Needs Node 22 or later. There is nothing to install with npm.
+Needs Node 22 or later, and nothing else. All of it is in this repository, the storage engine included, so nothing is downloaded and it can be set up with no internet. Expect about a second more the first time it starts, while the engine is unpacked.
 
 ```bash
 cp .env.example .env        # then fill in the two values it asks for
-npm run engine:install      # fetches the storage engine and checks it is genuine
 npm start
 ```
 
@@ -163,4 +162,4 @@ To back up everything instead, copy the whole data folder with the server stoppe
 
 ## Built on
 
-The storage engine is [SeaweedFS](https://github.com/seaweedfs/seaweedfs), used unchanged under the Apache 2.0 licence. It runs hidden behind this server and cannot be reached from the network. See [NOTICE](NOTICE).
+The storage engine is [SeaweedFS](https://github.com/seaweedfs/seaweedfs), used unchanged under the Apache 2.0 licence. It comes with this repository, in `vendor/seaweedfs`, for Windows and for Linux. It runs hidden behind this server and cannot be reached from the network. See [NOTICE](NOTICE).

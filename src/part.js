@@ -4,27 +4,19 @@
  * It is the same server, started with `fork`. The parent sends its settings, named as in `.env`,
  * and is told when it is ready. **It stops when its parent does,** however the parent ends.
  *
- * Messages in: `{ settings, engineDir }`, once. Messages out: `{ state: 'installing' }`,
- * `{ state: 'ready', port }`, or `{ state: 'failed', message }`.
+ * Messages in: `{ settings, engineDir }`, once, where `engineDir` is a folder to unpack its
+ * storage engine into. Messages out: `{ state: 'ready', port }`, or `{ state: 'failed', message }`.
  *
  * @module part
  */
 
 import { fileURLToPath } from 'node:url';
 import { readConfig } from './config.js';
-import { installedProgram, installEngine } from './engine/release.js';
 import { start } from './main.js';
 
 const tell = (message) => { if (process.connected) process.send(message); };
 
-export async function serve({ settings, engineDir }, { say = console.log } = {}) {
-  if (!installedProgram(engineDir)) {
-    tell({ state: 'installing' });
-    let last = '';
-    await installEngine(engineDir, (text) => { if (!text.includes('%') || (text !== last && /[05]0%/.test(text))) say(text); last = text; });
-  }
-  return start({ ...readConfig(settings), engineDir }, { say });
-}
+export const serve = ({ settings, engineDir }, { say = console.log } = {}) => start({ ...readConfig(settings), engineDir }, { say });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let running = null;

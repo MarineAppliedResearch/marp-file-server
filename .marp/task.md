@@ -29,6 +29,8 @@ serve several MARPs. File servers phone home to MARP and are set up on a page in
 - **R9** — A server can be emptied onto the others, so that it can be taken away.
 - **R10** — A size limit is for all the servers together when spread, and for each when mirrored.
 - **R11** — A MARP and a file server joined through `.env` today go on working with no change.
+- **R12** — Everything it needs is in this repository, the storage engine included. Nothing is
+  downloaded when it is set up or started.
 
 ## Open assumptions
 

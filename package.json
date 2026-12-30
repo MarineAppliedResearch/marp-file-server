@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.js",
-    "engine:install": "node scripts/install-engine.js",
+    "engine:pack": "node scripts/pack-engine.js",
     "test": "node --test \"test/unit/*.test.js\"",
     "test:engine": "node --test \"test/engine/*.test.js\"",
     "test:large": "node --test \"test/large/*.test.js\"",

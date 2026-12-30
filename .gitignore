@@ -1,6 +1,6 @@
 node_modules/
 
-# --- The storage engine, fetched by `npm run engine:install` ---
+# --- The storage engine, unpacked from vendor/ on the first start ---
 /engine/
 
 # --- Stored files, when the data folder is left at its default ---

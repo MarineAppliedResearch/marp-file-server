@@ -16,7 +16,7 @@ after(async () => { marp.close(); await removeFolder(dataDir); });
 async function begin(more = {}) {
   const ports = await sparePorts();
   const child = fork(here('src/part.js'), { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
-  const said = new Promise((done) => { child.on('message', (m) => { if (m.state !== 'installing') done(m); }); });
+  const said = new Promise((done) => { child.once('message', done); });
   child.send({ engineDir: here('engine'), settings: { MARP_URL: marp.url.origin, MARP_FILES_KEY: KEY, MARP_FILES_DATA: dataDir, MARP_FILES_PORT: String(ports + 8), MARP_FILES_ENGINE_PORT: String(ports), MARP_FILES_MIN_FREE_GB: '1', ...more } });
   return { child, said: await said, ports };
 }
