@@ -92,6 +92,16 @@ test('files whose names differ only in capitals never share a copy, however many
   assert.deepEqual(await at.tool('check'), { good: names.length, bad: 0 });
 }));
 
+test('the list is written as soon as copying is done, even where it is gathered for longer', () => running(async (at) => {
+  await at.end();
+  at.settings.backupSaveMs = 60_000;                       // as on Google Drive
+  await at.begin();
+  for (const name of ['a', 'b']) await at.put(name, name);
+  await at.copied(2);
+  await sleep(2000);
+  assert.deepEqual(await at.tool('check'), { good: 2, bad: 0 });
+}));
+
 test('a file deleted or replaced by mistake can be put back', () => running(async (at) => {
   await at.put('a', 'first');
   await at.copied(1);

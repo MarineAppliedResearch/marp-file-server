@@ -52,7 +52,7 @@ export class Locations {
     const test = join(folder, `.marp-${randomUUID()}`);
     try { await writeFile(test, ''); await rm(test); } catch (error) { throw refuse(403, 'NOT_WRITABLE', `The file server may not write in ${folder} (${error.code}).`); }
     const drive = (await this.drives()).filter((d) => isWithin(folder, d.path)).sort((a, b) => b.path.length - a.path.length)[0] || null;
-    const called = [drive?.name || drive?.path || folder, basename(folder)].filter(Boolean).filter((n, i, all) => all.indexOf(n) === i).join(' · ');
+    const called = [drive?.name || drive?.path.replace(/\\$/, '') || folder, basename(folder)].filter(Boolean).filter((n, i, all) => all.indexOf(n) === i).join(' · ');
     return { id: randomUUID().slice(0, 8), name: name || called, folder, under: drive ? relative(drive.path, folder) : null, kind: drive?.kind ?? 'disk', sameDisk: (await stat(folder)).dev === (await stat(this.dataDir)).dev, added: new Date().toISOString() };
   }
 

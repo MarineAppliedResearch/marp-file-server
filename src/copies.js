@@ -284,6 +284,13 @@ export class Copies {
     this.saving ??= setTimeout(() => this.#save().catch((error) => this.#unavailable(error)), this.saveMs);
   }
 
+  /** Nothing more to copy for now, so the list need not wait: a copy that is not in it cannot be restored. */
+  #saveSoon() {
+    if (!this.saving) return;
+    clearTimeout(this.saving);
+    this.saving = setTimeout(() => this.#save().catch((error) => this.#unavailable(error)), Math.min(this.saveMs, 1000));
+  }
+
   /** Adds the lines that are waiting to the list. If it cannot, they wait for the next time. */
   #save() {
     clearTimeout(this.saving);
@@ -343,7 +350,7 @@ export class Copies {
       this.queue.delete(key);
       const job = { dropped: false };
       this.busy.set(key, job);
-      job.work = this.#copy(key, job).catch((error) => this.#couldNot(key, job, error)).finally(() => { this.busy.delete(key); this.#pump(); });
+      job.work = this.#copy(key, job).catch((error) => this.#couldNot(key, job, error)).finally(() => { this.busy.delete(key); this.#pump(); if (!this.busy.size) this.#saveSoon(); });
     }
   }
 
