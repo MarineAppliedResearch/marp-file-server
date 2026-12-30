@@ -428,7 +428,7 @@ src/engine/store.js      talks to the engine over S3
 | --- | --- |
 | `npm test` | Everything that needs no engine. Seconds |
 | `npm run test:engine` | Starts a real engine on spare ports with a throwaway folder. Half a minute |
-| `npm run test:large` | A file over 5 GB. Needs about 15 GB of disk, so not in CI |
+| `npm run test:large` | A file over 5 GB, and a 4 GB upload broken half way. Needs about 15 GB of disk, so not in CI |
 | `npm run test:service` | Installs it as a service, kills it, and waits for it to come back. CI only |
 | `npm run speed` | Measures the cost of going through this server. Not a test |
 | `node scripts/heavy-use.js <folder>` | Fills a throwaway server past its limit with real files while others browse. Not a test |

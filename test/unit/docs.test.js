@@ -66,6 +66,7 @@ test('the developer documentation says something about every file of code', () =
   const { about, items } = describeCode('/** A file. @module x */\n\n/**\n * Adds.\n *\n * @param {number} a the first.\n * @returns {number} both.\n */\nexport function add(a, b) {\n');
   assert.equal(about, 'A file.');
   assert.deepEqual(items, [{ name: 'add', what: 'function', line: 'export function add(a, b)', description: 'Adds.', tags: [{ tag: 'param', type: 'number', rest: 'a the first.' }, { tag: 'returns', type: 'number', rest: 'both.' }] }]);
+  assert.equal(describeCode('/** @param {number} a the first. */\nfunction b(a) {\n').items[0].description, '');
 });
 
 test('text from the repository cannot become code on the page', () => {

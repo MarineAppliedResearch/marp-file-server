@@ -124,7 +124,7 @@ export function describeCode(source) {
     if (!name) { if (!about) about = words; continue; }
     const what = name[2] ? 'class' : name[3] ? 'value' : name[4] ? 'method' : 'function';
     if (name[4]?.startsWith('#')) continue; // for the inside of the class only
-    items.push({ name: name[1] || name[2] || name[3] || name[4], what, line: after.trim().replace(/\s*\{$/, ''), description: description.trim(), tags });
+    items.push({ name: name[1] || name[2] || name[3] || name[4], what, line: after.trim().replace(/\s*\{$/, ''), description: description.startsWith('@') ? '' : description.trim(), tags });
   }
   return { about, items };
 }

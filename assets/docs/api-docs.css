@@ -1,5 +1,7 @@
 /* The MARP look for the API reference. Copied from MARP_API's swagger.css, which it should keep matching. */
 
+body { font-family: var(--body-font); }
+
 :root {
   color-scheme: dark;
 
