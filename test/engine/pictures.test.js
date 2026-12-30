@@ -33,7 +33,8 @@ test('thumbnails and full frames share a limit, and MARP is told what went', asy
     assert.equal(complete, true);
     assert.equal((await (await call('GET', '/v1/status')).json()).id, server);
     assert.deepEqual((await removals(last)).removed, []);
-    const [limit] = (await (await call('GET', '/v1/limits')).json()).limits;
+    let limit;
+    await until('the removal to finish', async () => { [limit] = (await (await call('GET', '/v1/limits')).json()).limits; return limit.lastRotation !== null; });
     assert.deepEqual([limit.name, limit.bytes, limit.lastRotation.files], ['pictures', 900, 2]);
 
     assert.equal((await call('PUT', '/v1/files/thumbnails/huge', { body: 'x'.repeat(1001) })).status, 413);
