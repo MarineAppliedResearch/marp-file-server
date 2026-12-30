@@ -25,7 +25,7 @@ function serverId(configDir) {
 }
 
 export async function start(config, { say = console.log } = {}) {
-  const program = installedProgram(here('engine'));
+  const program = installedProgram(config.engineDir ?? here('engine'));
   if (!program) throw new Error('The storage engine is not installed. Run: npm run engine:install');
 
   let store;
