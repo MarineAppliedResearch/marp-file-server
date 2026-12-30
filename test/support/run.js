@@ -33,7 +33,14 @@ export async function fakeMarp({ name = 'Test MARP', heartbeatSeconds = 2 } = {}
       }
       if (!credentials.has(req.headers.authorization)) return say(401, {});
       heartbeats.push(body);
-      return say(200, { state: marp.state, marp_name: name, heartbeat_seconds: heartbeatSeconds });
+      return say(200, { state: marp.state, marp_name: name, heartbeat_seconds: heartbeatSeconds, ...(marp.program ? { program: { commit: marp.program.commit, release: marp.program.release } } : {}) });
+    }
+    if (marp.program && credentials.has(req.headers.authorization) && req.url.startsWith('/api/v2/file-servers/program')) {
+      const sha256 = req.url.split('/')[5];
+      const { bytes, ...listing } = marp.program;
+      if (!sha256) { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(listing)); return; }
+      res.writeHead(bytes.has(sha256) ? 200 : 404).end(bytes.get(sha256));
+      return;
     }
     marp.sees.push(req.headers.cookie || req.headers.authorization);
     const principal = req.url === '/api/v2/auth/principal' && PEOPLE[req.headers.cookie || req.headers.authorization];
