@@ -97,8 +97,7 @@ test('the list is written as soon as copying is done, even where it is gathered 
   at.settings.backupSaveMs = 60_000;                       // as on Google Drive
   await at.begin();
   for (const name of ['a', 'b']) await at.put(name, name);
-  await at.copied(2);
-  await sleep(2000);
+  await at.copied(2);                                      // which is not said until the list has them
   assert.deepEqual(await at.tool('check'), { good: 2, bad: 0 });
 }));
 
